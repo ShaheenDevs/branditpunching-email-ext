@@ -102,8 +102,8 @@
           throw new Error('Only public HTTP and HTTPS URLs are supported.');
         }
         if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') ||
-            /^127\\./.test(host) || /^10\\./.test(host) || /^192\\.168\\./.test(host) ||
-            /^172\\.(1[6-9]|2[0-9]|3[01])\\./.test(host) || /^169\\.254\\./.test(host)) {
+            /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) ||
+            /^172\.(1[6-9]|2[0-9]|3[01])\./.test(host) || /^169\.254\./.test(host)) {
           throw new Error('Local and private network addresses cannot be scanned.');
         }
         return url.href;
