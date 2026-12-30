@@ -25,15 +25,17 @@ brandit-punching/
 │   ├── background.js
 │   ├── content.js
 │   └── icons/
+├── tests/content_extractor.test.js
 ├── pubspec.yaml
 └── README.md
 ```
 
 ## Build and install
 
-Requires Flutter with web support and Google Chrome.
+Requires Flutter with web support, Node.js 20+ and Google Chrome.
 
 ```bash
+node --test tests/content_extractor.test.js
 flutter doctor
 flutter pub get
 flutter analyze --fatal-infos
@@ -47,16 +49,25 @@ Then open `chrome://extensions`, enable Developer mode, click **Load unpacked**,
 | Milestone | Scope | Status |
 |---|---|---|
 | M0 — Foundation | Flutter project, MV3 shell, bridge, README, CI baseline | Implemented; CI/browser validation pending |
-| M1 — Current-page extraction | Visible text, mailto links, normalization and deduplication | Implemented; awaiting local Chrome QA |
-| M2 — Results workspace | Search, copy, source metadata and states | Implemented; awaiting local Chrome QA |
-| M3 — Saved collection | Local persistence, search and clear | Implemented; awaiting local Chrome QA |
-| M4 — Export | CSV export with Excel-compatible UTF-8 BOM | Implemented; awaiting local Chrome QA |
-| M5 — Bulk scanner | Explicit URL list, permission request, progress outcome and errors | Implemented; awaiting local Chrome QA |
+| M1 — Current-page extraction | Visible text, mailto links, normalization and deduplication | Implemented; 4 Node tests pass; Chrome QA pending |
+| M2 — Results workspace | Search, copy, source metadata and states | Planned |
+| M3 — Saved collection | Local persistence, search and clear | Planned |
+| M4 — Export | CSV export with Excel-compatible UTF-8 BOM | Planned |
+| M5 — Bulk scanner | Explicit URL list, permission request, progress outcome and errors | Planned |
 | M6 — QA and release | Automated tests, icon polish, browser validation and packaging | Not started |
+
+## M1 extraction behavior
+
+- Reads `document.body.innerText`, rather than scraping raw HTML, so hidden markup and scripts are not intentionally scanned.
+- Reads recipient addresses from `mailto:` links, including URL-encoded addresses and multiple recipients.
+- Normalizes addresses to lowercase, removes surrounding punctuation, validates basic address structure and deduplicates results.
+- Preserves source labels when an address appears in both visible text and a mailto link.
+- Returns the page URL, title, scan timestamp and extracted addresses.
+- Does not crawl linked pages, inspect hidden DOM attributes, or bypass access controls.
 
 ## Privacy and safety
 
-- Extracts only addresses exposed in page text or `mailto:` links for current-page scans.
+- Current-page extraction is limited to visible page text and mailto links.
 - Bulk scan only processes URLs the user explicitly enters; it fetches public HTTP(S) pages without cookies.
 - Requests optional host permissions before bulk scanning.
 - Does not bypass authentication, CAPTCHAs, paywalls, or access controls.
@@ -70,20 +81,25 @@ Then open `chrome://extensions`, enable Developer mode, click **Load unpacked**,
 - Confirmed product name: Brandit Punching.
 - Confirmed Flutter for the popup interface and Chrome Manifest V3 for browser integration.
 - Added Flutter app scaffold and JavaScript bridge.
-- Added current-page extraction, local saved collection (including persistent clear), CSV export and user-submitted bulk scan workflows.
+- Added initial current-page extraction, local saved collection, CSV export and user-submitted bulk scan workflows.
 - Added the Manifest V3 WebAssembly CSP directive required by Flutter Web's production renderer.
 - Added README milestone tracker and project setup instructions.
 - Repository target: https://github.com/ShaheenDevs/branditpunching-email-ext
 - Branch policy: one branch only, `main`.
-- **Validation note:** Flutter SDK is not available in the current build environment. Run the commands above and perform Chrome QA before marking milestones complete.
+- **Validation note:** Flutter SDK is not available in the assistant build environment. Run the commands above and perform Chrome QA before marking milestones complete.
 
-### 2026-12-31 — Milestone 0 / foundation closeout
+### 2026-12-31 — Milestone 1 / current-page extraction
 
-- Corrected the canonical repository URL and confirmed the single-branch policy (`main`).
-- Added a GitHub Actions workflow to resolve Flutter dependencies, run static analysis and produce the release web build on pushes and pull requests.
-- M0 source foundation is in place. It is not marked runtime-verified until CI succeeds and the unpacked extension is loaded in Chrome.
+- Reworked extraction to read visible page text and mailto recipients.
+- Added URL-decoding, lowercase normalization, basic malformed-address rejection and deduplication.
+- Added source attribution when an address is found through more than one source.
+- Updated the Flutter popup to show page metadata, extraction status and source labels.
+- Added four Node.js tests covering visible text, multiple mailto recipients, deduplication and malformed input; all four pass locally.
+- Added the extraction tests to GitHub Actions.
+- **Remaining validation:** load the unpacked extension in Chrome and test against real pages. Flutter analysis/build remains pending in CI.
 
 ### Next
-1. Run CI and resolve any analyzer/build failures.
-2. Load the unpacked extension in Chrome and validate current-page extraction.
-3. Continue M1–M5 browser QA and record results here.
+
+1. Verify the GitHub Actions run and fix any Flutter analyzer/build errors.
+2. Load the unpacked extension in Chrome and confirm extraction on a normal website.
+3. Proceed to M2 — results workspace.
