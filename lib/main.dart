@@ -152,14 +152,16 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     }
   }
 
-  Future<void> _exportSaved() async {
-    if (_saved.isEmpty) {
+  Future<void> _exportSaved() => _exportRecords(_saved);
+
+  Future<void> _exportRecords(List<EmailRecord> records) async {
+    if (records.isEmpty) {
       _notify('Your saved collection is empty.', isError: true);
       return;
     }
     try {
-      await exportCsv(jsonEncode(_saved.map((e) => e.toJson()).toList()).toJS).toDart;
-      if (mounted) _notify('CSV export started for ${_saved.length} contacts.');
+      await exportCsv(jsonEncode(records.map((e) => e.toJson()).toList()).toJS).toDart;
+      if (mounted) _notify('CSV export started for ${records.length} contacts.');
     } catch (error) {
       if (mounted) _notify('Export failed: ${_friendlyError(error)}', isError: true);
     }
@@ -421,7 +423,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
               IconButton(onPressed: _saved.isEmpty ? null : _clearSaved, tooltip: 'Clear saved contacts', icon: const Icon(Icons.delete_outline, color: Colors.white54)),
             ]),
           ),
-          _resultToolbar(_saved, filtered.length, showSave: false, controller: _savedSearchController),
+          _resultToolbar(_saved, filtered.length, showSave: false, showExport: false, controller: _savedSearchController),
           Expanded(child: _resultsList(filtered, savedMode: true, emptyTitle: 'Your library is empty', emptyText: 'Save addresses from the Current or Bulk scan tabs to build your collection.')),
         ],
       );
@@ -471,7 +473,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
         ]),
       );
 
-  Widget _resultToolbar(List<EmailRecord> all, int shown, {bool showSave = true, required TextEditingController controller}) => Padding(
+  Widget _resultToolbar(List<EmailRecord> all, int shown, {bool showSave = true, bool showExport = true, required TextEditingController controller}) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 7, 16, 6),
         child: Column(children: [
           Row(children: [
@@ -484,6 +486,12 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
               tooltip: 'Copy all',
               onPressed: all.isEmpty ? null : () => _copyRecords(all),
               icon: const Icon(Icons.copy_all_outlined, size: 17),
+            ),
+            if (showExport) IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Export CSV',
+              onPressed: all.isEmpty ? null : () => _exportRecords(all),
+              icon: const Icon(Icons.file_download_outlined, size: 17),
             ),
             if (showSave) IconButton(
               visualDensity: VisualDensity.compact,
