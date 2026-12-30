@@ -97,11 +97,22 @@
       if (!Array.isArray(urls) || !urls.length) throw new Error('Enter at least one URL.');
       const normalized = [...new Set(urls.map(value => {
         const url = new URL(String(value).trim());
-        if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Only HTTP and HTTPS URLs are supported.');
+        const host = url.hostname.toLowerCase();
+        if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+          throw new Error('Only public HTTP and HTTPS URLs are supported.');
+        }
+        if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') ||
+            /^127\\./.test(host) || /^10\\./.test(host) || /^192\\.168\\./.test(host) ||
+            /^172\\.(1[6-9]|2[0-9]|3[01])\\./.test(host) || /^169\\.254\\./.test(host)) {
+          throw new Error('Local and private network addresses cannot be scanned.');
+        }
         return url.href;
       }))];
       if (normalized.length > 20) throw new Error('You can scan up to 20 URLs per batch.');
-      const origins = [...new Set(normalized.map(value => new URL(value).origin + '/*'))];
+      const origins = [...new Set(normalized.map(value => {
+        const url = new URL(value);
+        return url.protocol + '//' + url.hostname + '/*';
+      }))];
       const granted = await chrome.permissions.request({origins});
       if (!granted) throw new Error('Site access was not granted. No pages were scanned.');
       const response = await chrome.runtime.sendMessage({type: 'BRANDIT_BULK_SCAN', urls: normalized});
