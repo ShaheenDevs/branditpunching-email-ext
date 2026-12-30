@@ -1,4 +1,4 @@
-const EMAIL_RE = /[a-zA-Z0-9.!#$%&'*+/=?^_\`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+/g;
+const EMAIL_RE = /[a-zA-Z0-9.!#$%&'*+/=?^_\x60{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+/g;
 
 function decodeEntities(value) {
   return value.replace(/&commat;/gi, '@').replace(/&#64;|&#x40;/gi, '@')
@@ -58,9 +58,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           credentials: 'omit', redirect: 'follow', signal: controller.signal,
           headers: {'Accept': 'text/html,application/xhtml+xml'},
         });
-        if (!response.ok) throw new Error(\`HTTP \${response.status}\`);
+        if (!response.ok) throw new Error('HTTP ' + response.status);
         const type = response.headers.get('content-type') || '';
-        if (!/text\\/html|application\\/xhtml\\+xml/i.test(type)) throw new Error('The URL did not return an HTML page.');
+        if (!/text\/html|application\/xhtml\+xml/i.test(type)) throw new Error('The URL did not return an HTML page.');
         const reader = response.body?.getReader();
         let html = '';
         if (reader) {
@@ -85,7 +85,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
         records.push({
           url: response.url || url,
-          title: decodeEntities((html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1] || '').replace(/<[^>]+>/g, '').trim()),
+          title: decodeEntities((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '').replace(/<[^>]+>/g, '').trim()),
           scannedAt: new Date().toISOString(),
           emails: extractEmails(html),
         });
