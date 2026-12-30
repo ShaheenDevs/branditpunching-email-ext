@@ -1,0 +1,28 @@
+name: Flutter web validation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Analyze Dart source
+        run: flutter analyze --fatal-infos
+      - name: Build Chrome extension popup
+        run: flutter build web --release --base-href ./ --output=extension/popup
