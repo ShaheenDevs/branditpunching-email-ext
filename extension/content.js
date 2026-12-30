@@ -8,7 +8,7 @@
     value = value.replace(/^mailto:/i, '');
     try { value = decodeURIComponent(value); } catch (_) { /* Keep original text if malformed. */ }
     value = value.split(/[?&#]/, 1)[0].trim();
-    value = value.replace(/^[<([{"']+|[>),;:!?\]}"']+$/g, '');
+    value = value.replace(/^[<([{"']+|[>),;:!?]}"']+$/g, '');
     value = value.replace(/[.,;:!?]+$/, '').toLowerCase();
     if (value.length > 254 || value.includes('..')) return null;
     const at = value.lastIndexOf('@');
@@ -38,7 +38,7 @@
   // mailto links may contain one or more recipients and URL-encoded addresses.
   document.querySelectorAll('a[href^="mailto:" i]').forEach(anchor => {
     const raw = anchor.getAttribute('href') || '';
-    const recipients = raw.replace(/^mailto:/i, '').split(/[?,;]/, 1)[0];
+    const recipients = raw.replace(/^mailto:/i, '').split(/[?;]/, 1)[0];
     recipients.split(',').forEach(address => add(address, 'Mailto link'));
   });
 
