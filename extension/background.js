@@ -9,7 +9,7 @@ function decodeEntities(value) {
 function extractEmails(html) {
   const found = new Map();
   const add = (candidate, source) => {
-    const email = candidate.toLowerCase().replace(/^[<("'\\s]+|[>),;:!?'\"\\s]+$/g, '').replace(/[.,;:!?]+$/, '');
+    const email = candidate.toLowerCase().replace(/^[<("'\s]+|[>),;:!?'\"\s]+$/g, '').replace(/[.,;:!?]+$/, '');
     if (!email || email.length > 254 || email.includes('..')) return;
     const at = email.lastIndexOf('@');
     if (at < 1 || at === email.length - 1 || !email.slice(at + 1).includes('.')) return;
@@ -18,11 +18,11 @@ function extractEmails(html) {
     found.set(email, previous);
   };
   const text = decodeEntities(html
-    .replace(/<!--[\\s\\S]*?-->/g, ' ')
-    .replace(/<(script|style|template|noscript|svg|head)\\b[^>]*>[\\s\\S]*?<\\/\\1\\s*>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(script|style|template|noscript|svg|head)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
     .replace(/<[^>]+>/g, ' '));
   for (const match of text.matchAll(EMAIL_RE)) add(match[0], 'Visible page text');
-  for (const match of html.matchAll(/href\\s*=\\s*["']mailto:([^"'?#]+)[^"']*["']/gi)) {
+  for (const match of html.matchAll(/href\s*=\s*["']mailto:([^"'?#]+)[^"']*["']/gi)) {
     let recipients = match[1];
     try { recipients = decodeURIComponent(recipients); } catch (_) {}
     recipients.split(/[;,]/).forEach(value => add(value, 'Mailto link'));
@@ -33,7 +33,7 @@ function extractEmails(html) {
 function isPublicWebUrl(value) {
   const url = new URL(value);
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return false;
-  const host = url.hostname.toLowerCase().replace(/^\\[|\\]$/g, '');
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
   if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host === '::1') return false;
   const parts = host.split('.').map(Number);
   if (parts.length === 4 && parts.every(n => Number.isInteger(n) && n >= 0 && n <= 255)) {
