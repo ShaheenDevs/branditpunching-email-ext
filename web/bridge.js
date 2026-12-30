@@ -1,18 +1,112 @@
 (() => {
   window.brandit = window.brandit || {};
+  const STORAGE_KEY = 'branditSavedEmails';
+  const json = (value) => JSON.stringify(value);
+  const parse = (value) => {
+    try { return JSON.parse(value); } catch (_) { return null; }
+  };
+  const activeTab = async () => {
+    const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
+    if (!tab?.id || !/^https?:/i.test(tab.url || '')) {
+      throw new Error('This page cannot be scanned. Open a regular HTTP or HTTPS webpage.');
+    }
+    return tab;
+  };
   Object.assign(window.brandit, {
     async extractCurrentPage() {
-      const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
-      if (!tab?.id || !/^https?:/i.test(tab.url || '')) {
-        throw new Error('This page cannot be scanned. Open a regular HTTP or HTTPS webpage.');
-      }
+      const tab = await activeTab();
       const injected = await chrome.scripting.executeScript({
-        target: {tabId: tab.id},
-        files: ['content.js'],
+        target: {tabId: tab.id}, files: ['content.js'],
       });
       const data = injected?.[0]?.result;
       if (!data || !Array.isArray(data.emails)) throw new Error('The page scan did not return any results.');
-      return JSON.stringify(data);
+      return json(data);
+    },
+    async getSavedEmails() {
+      const result = await chrome.storage.local.get(STORAGE_KEY);
+      return json(result[STORAGE_KEY] || []);
+    },
+    async saveEmails(raw) {
+      const incoming = parse(raw);
+      if (!Array.isArray(incoming)) throw new Error('Invalid email collection.');
+      const stored = await chrome.storage.local.get(STORAGE_KEY);
+      const saved = Array.isArray(stored[STORAGE_KEY]) ? stored[STORAGE_KEY] : [];
+      const byEmail = new Map(saved.map(item => [item.email, item]));
+      for (const item of incoming) {
+        if (!item || typeof item.email !== 'string') continue;
+        const key = item.email.trim().toLowerCase();
+        if (!key) continue;
+        const old = byEmail.get(key);
+        byEmail.set(key, {
+          ...old, ...item, email: key,
+          sources: [...new Set([...(old?.sources || []), ...(item.sources || [])])],
+          savedAt: old?.savedAt || new Date().toISOString(),
+        });
+      }
+      const next = [...byEmail.values()].sort((a, b) => a.email.localeCompare(b.email));
+      await chrome.storage.local.set({[STORAGE_KEY]: next});
+      return json({ok: true, count: next.length, added: next.length - saved.length, emails: next});
+    },
+    async removeSavedEmail(email) {
+      const stored = await chrome.storage.local.get(STORAGE_KEY);
+      const next = (stored[STORAGE_KEY] || []).filter(item => item.email !== email);
+      await chrome.storage.local.set({[STORAGE_KEY]: next});
+      return json({ok: true, emails: next});
+    },
+    async clearSavedEmails() {
+      await chrome.storage.local.set({[STORAGE_KEY]: []});
+      return json({ok: true});
+    },
+    async copyText(value) {
+      try {
+        await navigator.clipboard.writeText(value);
+      } catch (_) {
+        const area = document.createElement('textarea');
+        area.value = value;
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        const copied = document.execCommand('copy');
+        area.remove();
+        if (!copied) throw new Error('Clipboard access was denied by the browser.');
+      }
+      return json({ok: true});
+    },
+    async exportCsv(raw) {
+      const rows = parse(raw);
+      if (!Array.isArray(rows)) throw new Error('Invalid CSV data.');
+      const columns = ['email', 'sources', 'pageTitle', 'pageUrl', 'scannedAt', 'savedAt'];
+      const quote = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
+      const lines = [columns.join(','), ...rows.map(row => columns.map(key =>
+        quote(key === 'sources' ? (row[key] || []).join('; ') : row[key])
+      ).join(','))];
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], {type: 'text/csv;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      try {
+        await chrome.downloads.download({
+          url, filename: 'brandit-punching-emails.csv', saveAs: true,
+        });
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      }
+      return json({ok: true, count: rows.length});
+    },
+    async bulkScan(raw) {
+      const urls = parse(raw);
+      if (!Array.isArray(urls) || !urls.length) throw new Error('Enter at least one URL.');
+      const normalized = [...new Set(urls.map(value => {
+        const url = new URL(String(value).trim());
+        if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Only HTTP and HTTPS URLs are supported.');
+        return url.href;
+      }))];
+      if (normalized.length > 20) throw new Error('You can scan up to 20 URLs per batch.');
+      const origins = [...new Set(normalized.map(value => new URL(value).origin + '/*'))];
+      const granted = await chrome.permissions.request({origins});
+      if (!granted) throw new Error('Site access was not granted. No pages were scanned.');
+      const response = await chrome.runtime.sendMessage({type: 'BRANDIT_BULK_SCAN', urls: normalized});
+      if (!response?.ok) throw new Error(response?.error || 'Bulk scan failed.');
+      return json(response);
     },
   });
 })();
