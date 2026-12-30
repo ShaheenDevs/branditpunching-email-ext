@@ -67,7 +67,6 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   String _pageUrl = '';
   String _scannedAt = '';
   String _query = '';
-  String _bulkInput = '';
   List<EmailRecord> _current = [];
   List<EmailRecord> _saved = [];
   List<EmailRecord> _bulkResults = [];
@@ -131,7 +130,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     if (records.isEmpty) return;
     try {
       final raw = jsonEncode(records.map((e) => e.toJson()).toList());
-      final result = jsonDecode((await saveEmails(raw.toJS).toDart).toDart) as Map<String, dynamic>;
+      await saveEmails(raw.toJS).toDart;
       await _loadSaved();
       if (mounted) _notify('Saved to your local collection.');
     } catch (error) {
@@ -244,7 +243,6 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       final old = map[item.email];
       map[item.email] = old == null ? item : old.copyWith(
         sources: {...old.sources, ...item.sources}.toList(),
-        pageUrl: old.pageUrl == item.pageUrl ? old.pageUrl : old.pageUrl,
       );
     }
     return map.values.toList()..sort((a, b) => a.email.compareTo(b.email));
