@@ -72,6 +72,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   List<EmailRecord> _bulkResults = [];
   List<Map<String, dynamic>> _bulkErrors = [];
   final _searchController = TextEditingController();
+  final _bulkSearchController = TextEditingController();
+  final _savedSearchController = TextEditingController();
   final _bulkController = TextEditingController();
 
   @override
@@ -83,6 +85,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _bulkSearchController.dispose();
+    _savedSearchController.dispose();
     _bulkController.dispose();
     super.dispose();
   }
@@ -296,6 +300,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
           _tab = value;
           _query = '';
           _searchController.clear();
+          _bulkSearchController.clear();
+          _savedSearchController.clear();
         }),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.travel_explore_outlined), selectedIcon: Icon(Icons.travel_explore), label: 'Current'),
@@ -343,7 +349,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
           ),
           _statusLine(),
           if (_pageTitle.isNotEmpty) _pageMeta(_pageTitle, _pageUrl),
-          _resultToolbar(_current, filtered.length),
+          _resultToolbar(_current, filtered.length, controller: _searchController),
           Expanded(child: _resultsList(filtered, emptyTitle: _current.isEmpty ? 'Nothing extracted yet' : 'No matching addresses', emptyText: _current.isEmpty ? 'Run an extraction to see publicly visible email addresses here.' : 'Try another search term.')),
         ],
       );
@@ -390,7 +396,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
               )).toList(),
             ),
           ),
-          _resultToolbar(_bulkResults, filtered.length),
+          _resultToolbar(_bulkResults, filtered.length, controller: _bulkSearchController),
           Expanded(child: _resultsList(filtered, emptyTitle: 'No bulk results yet', emptyText: 'Enter URLs above to scan public webpages you choose.')),
         ],
       );
@@ -415,7 +421,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
               IconButton(onPressed: _saved.isEmpty ? null : _clearSaved, tooltip: 'Clear saved contacts', icon: const Icon(Icons.delete_outline, color: Colors.white54)),
             ]),
           ),
-          _resultToolbar(_saved, filtered.length, showSave: false),
+          _resultToolbar(_saved, filtered.length, showSave: false, controller: _savedSearchController),
           Expanded(child: _resultsList(filtered, savedMode: true, emptyTitle: 'Your library is empty', emptyText: 'Save addresses from the Current or Bulk scan tabs to build your collection.')),
         ],
       );
@@ -465,7 +471,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
         ]),
       );
 
-  Widget _resultToolbar(List<EmailRecord> all, int shown, {bool showSave = true}) => Padding(
+  Widget _resultToolbar(List<EmailRecord> all, int shown, {bool showSave = true, required TextEditingController controller}) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 7, 16, 6),
         child: Column(children: [
           Row(children: [
@@ -487,12 +493,12 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
             ),
           ]),
           TextField(
-            controller: _searchController,
+            controller: controller,
             onChanged: (value) => setState(() => _query = value),
             decoration: InputDecoration(
               hintText: 'Search email, source or page…',
               prefixIcon: const Icon(Icons.search, size: 17),
-              suffixIcon: _query.isEmpty ? null : IconButton(icon: const Icon(Icons.close, size: 16), onPressed: () { _searchController.clear(); setState(() => _query = ''); }),
+              suffixIcon: _query.isEmpty ? null : IconButton(icon: const Icon(Icons.close, size: 16), onPressed: () { controller.clear(); setState(() => _query = ''); }),
               isDense: true,
             ),
           ),
