@@ -13,7 +13,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
       - name: Run extraction tests
-        run: node --test tests/content_extractor.test.js
+        run: node --test tests/*.test.js
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
