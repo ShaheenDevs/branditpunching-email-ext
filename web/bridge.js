@@ -3,6 +3,17 @@
   const STORAGE_KEY = 'branditSavedEmails';
   const json = (value) => JSON.stringify(value);
   const EMAIL_RE = /[a-zA-Z0-9.!#$%&'*+/=?^_\x60{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+/g;
+  const isPublicSearchUrl = value => {
+    const url=new URL(value);
+    if(!['http:','https:'].includes(url.protocol)||url.username||url.password)return false;
+    const host=url.hostname.toLowerCase().replace(/^\\[|\\]$/g,'');
+    if(host==='localhost'||host==='::1'||host.endsWith('.localhost')||host.endsWith('.local')||host.startsWith('fe80:')||host.startsWith('fc')||host.startsWith('fd'))return false;
+    const parts=host.split('.').map(Number);
+    if(parts.length===4&&parts.every(n=>Number.isInteger(n)&&n>=0&&n<=255)){
+      if(parts[0]===0||parts[0]===10||parts[0]===127||(parts[0]===169&&parts[1]===254)||(parts[0]===172&&parts[1]>=16&&parts[1]<=31)||(parts[0]===192&&parts[1]===168))return false;
+    }
+    return true;
+  };
   const parse = (value) => {
     try { return JSON.parse(value); } catch (_) { return null; }
   };
@@ -116,7 +127,7 @@
       if (!config.urls.length && !platforms.some(value => value !== 'websites')) throw new Error('Add public website URLs or select a configured search provider.');
       const urls = [...new Set(config.urls.map(value => {
         const url = new URL(String(value).trim());
-        if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('Only public HTTP and HTTPS URLs are supported.');
+        if (!isPublicSearchUrl(url.href)) throw new Error('Only public internet HTTP and HTTPS URLs are supported.');
         return url.href;
       }))];
       if (urls.length > 20) throw new Error('A search job can contain up to 20 manual URLs.');
@@ -176,7 +187,7 @@
           for (const item of result.items || []) {
             try {
               const url=new URL(item.url);
-              if (!['http:','https:'].includes(url.protocol) || url.username || url.password) continue;
+              if (!isPublicSearchUrl(url.href)) continue;
               if (job.filters?.domain) {
                 const domain=String(job.filters.domain).toLowerCase();
                 if (url.hostname.toLowerCase()!==domain && !url.hostname.toLowerCase().endsWith('.'+domain)) continue;
@@ -203,6 +214,13 @@
           await chrome.storage.local.set({[key]:jobs});
           return json(job);
         }
+      }
+      const pendingOrigins=[...new Set(job.urls.slice(job.nextIndex).map(value=>new URL(value).origin+'/*'))];
+      if(pendingOrigins.length && !await chrome.permissions.contains({origins:pendingOrigins})) {
+        job.status='permission_required';
+        job.pendingOrigins=pendingOrigins;
+        await chrome.storage.local.set({[key]:jobs});
+        return json(job);
       }
       if (job.nextIndex >= job.urls.length && job.discoveryComplete) {
         job.status = Object.keys(job.providerErrors || {}).length ? 'paused' : 'completed';
@@ -240,6 +258,20 @@
       job.updatedAt = new Date().toISOString();
       await chrome.storage.local.set({[key]: jobs});
       return json(job);
+    },
+    async grantSearchPermissions(jobId) {
+      const stored=await chrome.storage.local.get('branditSearchJobs');
+      const jobs=Array.isArray(stored.branditSearchJobs)?stored.branditSearchJobs:[];
+      const job=jobs.find(item=>item.id===jobId);
+      if(!job)throw new Error('Search job was not found.');
+      const origins=[...new Set(job.urls.slice(job.nextIndex).map(value=>new URL(value).origin+'/*'))];
+      if(!origins.length)return json({ok:true});
+      const granted=await chrome.permissions.request({origins});
+      if(!granted)throw new Error('Site access was not granted. No discovered pages were scanned.');
+      job.pendingOrigins=[];
+      job.status='paused';
+      await chrome.storage.local.set({branditSearchJobs:jobs});
+      return json({ok:true,origins});
     },
     async retrySearchJob(jobId) {
       const key = 'branditSearchJobs';
