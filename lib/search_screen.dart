@@ -108,7 +108,8 @@ class _SearchScreenState extends State<SearchScreen> {
       if(_selected.contains('youtube') && (settings['youtubeApiKey']??'').toString().isEmpty) throw Exception('Configure the YouTube Data API key first.');
       if(_selected.contains('reddit') && (settings['redditAccessToken']??'').toString().isEmpty) throw Exception('Configure a Reddit OAuth access token first.');
       if(_selected.contains('instagram') && ((settings['instagramAccessToken']??'').toString().isEmpty || (settings['instagramUserId']??'').toString().isEmpty)) throw Exception('Configure the Instagram Graph API token and account ID first.');
-      if(_selected.contains('instagram') && !RegExp(r'^#?\\w+
+      final instagramTag=_query.text.trim().replaceFirst('#','');
+      if(_selected.contains('instagram') && !RegExp(r'^[A-Za-z0-9_]+$').hasMatch(instagramTag)) throw Exception('Instagram search requires one hashtag, such as #marketing.');
       await prepareSearch(raw.toJS).toDart;
       await _refresh();
       if (mounted) _notify('Search job created. Run it to discover results and scan their public pages.');
