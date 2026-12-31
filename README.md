@@ -36,7 +36,7 @@ The intended workflow:
 
 Open the Search tab, expand **API Provider Settings**, enter the credentials for the providers you intend to use, and save. Credentials remain in this browser profile's local extension storage; they are not sent to a Brandit Punching server.
 
-- **Google:** create a Programmable Search Engine, copy its Search Engine ID (`cx`), enable the Custom Search JSON API in a Google Cloud project, and provide its API key. The configured search engine controls which web content is searched.
+- **Google:** use a SerpAPI key for Google web search. The adapter calls SerpAPI's Google engine and supports offset pagination. This is a third-party service with its own plans and quotas. The legacy Google Custom Search JSON API fields remain for existing customers only; Google has closed it to new customers and states that the service will be discontinued on 1 January 2027.
 - **YouTube:** enable YouTube Data API v3 in a Google Cloud project and provide an API key.
 - **Reddit:** create an approved Reddit application and provide a valid OAuth bearer access token with read/search access. Tokens expire; replace an expired token in settings.
 - **Instagram:** connect an Instagram Business/Creator account to the Meta Graph API, provide its account ID and an access token with the required hashtag-search permissions. Enter a single hashtag such as `#marketing`; arbitrary keyword search and private-account access are not supported.
@@ -45,12 +45,12 @@ Use provider credentials with appropriate API restrictions and quotas. Because t
 
 ### Search workflow status and platform access
 
-The Search screen now includes live provider adapters for Google Programmable Search (Custom Search JSON API), YouTube Data API v3, Reddit OAuth search and Instagram Graph API hashtag discovery. Provider result snippets/captions are also checked for publicly supplied email addresses before result URLs are scanned. Users must supply their own provider credentials in the Search screen's API settings; credentials are stored locally in Chrome storage. Instagram requires a connected Business/Creator account ID and a single-hashtag query. API quotas, account permissions, scopes and provider availability still apply. The public-website adapter continues to scan URLs supplied by the user. Search results are then scanned as public HTTP(S) pages using the existing bounded scanner. Because API result domains are not known in advance, the extension pauses after discovery and asks the user to grant access to those specific site origins before scanning them.
+The Search screen now includes live provider adapters for Google search via SerpAPI (with a legacy Custom Search JSON API fallback for existing customers), YouTube Data API v3, Reddit OAuth search and Instagram Graph API hashtag discovery. Provider result snippets/captions are also checked for publicly supplied email addresses before result URLs are scanned. Users must supply their own provider credentials in the Search screen's API settings; credentials are stored locally in Chrome storage. Instagram requires a connected Business/Creator account ID and a single-hashtag query. API quotas, account permissions, scopes and provider availability still apply. The public-website adapter continues to scan URLs supplied by the user. Search results are then scanned as public HTTP(S) pages using the existing bounded scanner. Because API result domains are not known in advance, the extension pauses after discovery and asks the user to grant access to those specific site origins before scanning them.
 
 
 "All platforms" is a provider-integration roadmap, not a promise that every website exposes searchable email data. Each adapter must use an official API, an approved data provider, or public pages that the user is permitted to access. Platform terms, API scopes, rate limits, robots/access restrictions and privacy requirements apply.
 
-- **Google/search engines:** Google Programmable Search uses a user-provided API key and Search Engine ID. Provider quotas and pricing apply.
+- **Google/search engines:** Google search uses a user-provided SerpAPI key; the legacy Google Custom Search API is supported only for existing customers until its announced shutdown.
 - **YouTube:** YouTube Data API v3 searches public channels/videos using a user-provided API key. Only contact information intentionally made public is collected.
 - **Instagram:** Instagram Graph API hashtag discovery requires a connected Business/Creator account and authorized token. It does not search arbitrary private accounts or bypass platform restrictions.
 - **Reddit:** Reddit search uses a user-provided OAuth access token and applicable Reddit terms. Refresh expired tokens through Reddit's authorized flow.
