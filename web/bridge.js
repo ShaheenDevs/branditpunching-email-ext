@@ -40,6 +40,8 @@
         byEmail.set(key, {
           ...old, ...item, email: key,
           sources: [...new Set([...(old?.sources || []), ...(item.sources || [])])],
+          queries: [...new Set([...(old?.queries || []), job.query])],
+          sourcePlatforms: [...new Set([...(old?.sourcePlatforms || []), ...(job.platforms || [])])],
           pageUrls: [...new Set([...(old?.pageUrls || (old?.pageUrl ? [old.pageUrl] : [])), ...(item.pageUrls || (item.pageUrl ? [item.pageUrl] : []))])],
           pageTitles: [...new Set([...(old?.pageTitles || (old?.pageTitle ? [old.pageTitle] : [])), ...(item.pageTitles || (item.pageTitle ? [item.pageTitle] : []))])],
           savedAt: old?.savedAt || new Date().toISOString(),
