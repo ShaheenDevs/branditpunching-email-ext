@@ -6,15 +6,18 @@ const path = require('node:path');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'web', 'bridge.js'), 'utf8');
 
-function setup() {
+function setup(failFirst = false) {
   const state = {};
   const permissions = [];
   const messages = [];
+  let messageCount = 0;
   const chrome = {
     storage: {local: {async get(key) { return {[key]: state[key]}; }, async set(values) { Object.assign(state, values); }}},
     permissions: {async request(value) { permissions.push(value); return true; }},
     runtime: {async sendMessage(message) {
       messages.push(message);
+      messageCount++;
+      if (failFirst && messageCount === 1) return {ok:true,records:[],errors:[{url:message.urls[0],error:'Temporary failure'}]};
       return {ok:true,records:[{url:message.urls[0],title:'Contact',scannedAt:'2026-01-01T00:00:00.000Z',emails:[{email:'Sales@Example.com',sources:['Visible page text']}]}],errors:[]};
     }},
   };
@@ -55,4 +58,16 @@ test('search results deduplicate globally and can belong to named lists',async()
   assert.deepEqual(JSON.parse(await brandit.getContactLists()),[{name:'Priority',count:1}]);
   await brandit.deleteContactList('Priority');
   assert.deepEqual(JSON.parse(await brandit.getContactLists()),[]);
+});
+
+test('failed search pages can be retried without resetting the completed checkpoint',async()=>{
+  const {brandit}=setup(true);
+  const job=JSON.parse(await brandit.prepareSearch(JSON.stringify({query:'agency',urls:['https://example.com/contact'],platforms:['websites'],listName:'Prospects'})));
+  const first=JSON.parse(await brandit.runSearchJob(job.id));
+  assert.equal(first.status,'completed');
+  assert.equal(first.errors.length,1);
+  const retried=JSON.parse(await brandit.retrySearchJob(job.id));
+  assert.equal(retried.errors.length,0);
+  assert.equal(retried.records.length,1);
+  assert.equal(retried.nextIndex,1);
 });
