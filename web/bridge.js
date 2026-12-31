@@ -2,6 +2,7 @@
   window.brandit = window.brandit || {};
   const STORAGE_KEY = 'branditSavedEmails';
   const json = (value) => JSON.stringify(value);
+  const EMAIL_RE = /[a-zA-Z0-9.!#$%&'*+/=?^_\x60{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+/g;
   const parse = (value) => {
     try { return JSON.parse(value); } catch (_) { return null; }
   };
@@ -182,7 +183,15 @@
               }
               if (!job.urls.includes(url.href)) job.urls.push(url.href);
               job.discoveredMeta=job.discoveredMeta || {};
-              job.discoveredMeta[url.href]={title:item.title || '',provider:item.source || provider};
+              job.discoveredMeta[url.href]={title:item.title || '',provider:item.source || provider,text:item.text || ''};
+              for (const match of String(item.text || '').matchAll(EMAIL_RE)) {
+                const email=match[0].trim().toLowerCase();
+                if (!email || email.length>254) continue;
+                const old=job.records.find(record=>record.email===email);
+                const source=(item.source || provider)+' public search result';
+                const entry={email,sources:[...new Set([...(old?.sources || []),source])],pageUrls:[...new Set([...(old?.pageUrls || []),url.href])],pageTitles:[...new Set([...(old?.pageTitles || []),item.title || ''])].filter(Boolean),scannedAt:new Date().toISOString()};
+                if(old) Object.assign(old,entry); else job.records.push(entry);
+              }
             } catch (_) {}
           }
         }
