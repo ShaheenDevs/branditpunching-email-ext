@@ -17,13 +17,13 @@ function extractEmails(html) {
     if (!previous.sources.includes(source)) previous.sources.push(source);
     found.set(email, previous);
   };
-  const text = decodeEntities(html
+  const visibleHtml = html
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<(script|style|template|noscript|svg|head)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
-    .replace(/<([a-z][\w:-]*)\b[^>]*(?:\shidden\b|aria-hidden\s*=\s*["']true["']|style\s*=\s*["'][^"']*(?:display\s*:\s*none|visibility\s*:\s*hidden))[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
-    .replace(/<[^>]+>/g, ' '));
+    .replace(/<([a-z][\w:-]*)\b[^>]*(?:\shidden\b|aria-hidden\s*=\s*["']true["']|style\s*=\s*["'][^"']*(?:display\s*:\s*none|visibility\s*:\s*hidden))[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ');
+  const text = decodeEntities(visibleHtml.replace(/<[^>]+>/g, ' '));
   for (const match of text.matchAll(EMAIL_RE)) add(match[0], 'Visible page text');
-  for (const match of html.matchAll(/href\s*=\s*["']mailto:([^"'?#]+)[^"']*["']/gi)) {
+  for (const match of visibleHtml.matchAll(/href\s*=\s*["']mailto:([^"'?#]+)[^"']*["']/gi)) {
     let recipients = match[1];
     try { recipients = decodeURIComponent(recipients); } catch (_) {}
     recipients.split(/[;,]/).forEach(value => add(value, 'Mailto link'));
