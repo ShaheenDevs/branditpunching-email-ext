@@ -121,7 +121,7 @@
       if (urls.length > 20) throw new Error('A search job can contain up to 20 manual URLs.');
       const domain = String(config.filters?.domain || '').trim().toLowerCase();
       const filteredUrls = domain ? urls.filter(value => new URL(value).hostname.toLowerCase() === domain || new URL(value).hostname.toLowerCase().endsWith('.' + domain)) : urls;
-      if (!filteredUrls.length) throw new Error('No URLs matched the domain filter.');
+      if (urls.length && !filteredUrls.length) throw new Error('No URLs matched the domain filter.');
       const origins = [...new Set([
         ...filteredUrls.map(value => { const u = new URL(value); return u.origin + '/*'; }),
         ...(platforms.includes('google') || platforms.includes('youtube') ? ['https://www.googleapis.com/*'] : []),
@@ -213,9 +213,9 @@
             const old = job.records.find(item => item.email === email);
             const entry = {
               email,
-              sources: [...new Set([...(old?.sources || []), ...(found.sources || []), 'Search: ' + (job.platforms || []).join(', ')])],
+              sources: [...new Set([...(old?.sources || []), ...(found.sources || []), 'Search: ' + (job.discoveredMeta?.[url]?.provider || (job.platforms || []).join(', '))])],
               pageUrls: [...new Set([...(old?.pageUrls || []), page.url || url])],
-              pageTitles: [...new Set([...(old?.pageTitles || []), page.title || ''])].filter(Boolean),
+              pageTitles: [...new Set([...(old?.pageTitles || []), page.title || job.discoveredMeta?.[url]?.title || ''])].filter(Boolean),
               scannedAt: page.scannedAt || new Date().toISOString(),
             };
             if (old) Object.assign(old, entry); else job.records.push(entry);
