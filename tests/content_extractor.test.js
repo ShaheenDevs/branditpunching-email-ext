@@ -7,7 +7,10 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '..', 'extension', 'content.js'), 'utf8');
 
 function runExtractor({visibleText = '', mailto = []} = {}) {
-  const anchors = mailto.map((href) => ({getAttribute: () => href}));
+  const anchors = mailto.map((entry) => ({
+    getAttribute: () => typeof entry === 'string' ? entry : entry.href,
+    getClientRects: () => typeof entry === 'string' || entry.visible !== false ? [{}] : [],
+  }));
   const context = {
     document: {
       body: {innerText: visibleText},
@@ -50,4 +53,14 @@ test('deduplicates the same address across text and mailto sources', () => {
 test('ignores malformed address-like text', () => {
   const result = runExtractor({visibleText: 'bad@@example.com, user@localhost, @example.com'});
   assert.equal(result.emails.length, 0);
+});
+
+test('ignores hidden mailto links', () => {
+  const result = runExtractor({mailto: [
+    {href: 'mailto:hidden@example.com', visible: false},
+    'mailto:visible@example.com',
+  ]});
+  assert.deepEqual(JSON.parse(JSON.stringify(result.emails.map((item) => item.email))), [
+    'visible@example.com',
+  ]);
 });
