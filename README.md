@@ -43,7 +43,7 @@ Use provider credentials with appropriate API restrictions and quotas. Because t
 
 ### Search workflow status and platform access
 
-The Search screen now includes live provider adapters for Google Programmable Search (Custom Search JSON API), YouTube Data API v3, Reddit OAuth search and Instagram Graph API hashtag discovery. Provider result snippets/captions are also checked for publicly supplied email addresses before result URLs are scanned. Users must supply their own provider credentials in the Search screen's API settings; credentials are stored locally in Chrome storage. Instagram requires a connected Business/Creator account ID and a single-hashtag query. API quotas, account permissions, scopes and provider availability still apply. The public-website adapter continues to scan URLs supplied by the user. Search results are then scanned as public HTTP(S) pages using the existing bounded scanner.
+The Search screen now includes live provider adapters for Google Programmable Search (Custom Search JSON API), YouTube Data API v3, Reddit OAuth search and Instagram Graph API hashtag discovery. Provider result snippets/captions are also checked for publicly supplied email addresses before result URLs are scanned. Users must supply their own provider credentials in the Search screen's API settings; credentials are stored locally in Chrome storage. Instagram requires a connected Business/Creator account ID and a single-hashtag query. API quotas, account permissions, scopes and provider availability still apply. The public-website adapter continues to scan URLs supplied by the user. Search results are then scanned as public HTTP(S) pages using the existing bounded scanner. Because API result domains are not known in advance, the extension pauses after discovery and asks the user to grant access to those specific site origins before scanning them.
 
 
 "All platforms" is a provider-integration roadmap, not a promise that every website exposes searchable email data. Each adapter must use an official API, an approved data provider, or public pages that the user is permitted to access. Platform terms, API scopes, rate limits, robots/access restrictions and privacy requirements apply.
@@ -137,7 +137,7 @@ Then:
 | `storage` | Save the user's local contact collection |
 | `downloads` | Download CSV exports |
 | `clipboardWrite` | Copy addresses after a user action |
-| Optional host permissions | Access user-selected public sites and the configured search API hosts (Google, Reddit and Meta Graph API) |
+| Optional host permissions | Access configured search APIs and user-approved public result sites; discovered site origins are requested separately before scanning |
 
 Bulk scanning does not send cookies or reuse the user's authenticated browser session. It is a best-effort scan of the server-returned HTML; JavaScript-rendered content and content hidden by complex page CSS may not be represented accurately. It does not crawl links or bypass authentication, CAPTCHAs, paywalls or other access controls.
 
