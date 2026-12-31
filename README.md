@@ -87,7 +87,8 @@ brandit-punching/
 ├── tests/
 │   ├── content_extractor.test.js
 │   ├── bulk_scanner.test.js
-│   └── bridge_storage.test.js
+│   ├── bridge_storage.test.js
+│   └── search_jobs.test.js
 ├── pubspec.yaml
 └── README.md
 ```
