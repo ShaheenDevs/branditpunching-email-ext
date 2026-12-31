@@ -12,6 +12,10 @@ external JSPromise<JSString> runSearchJob(JSString id);
 external JSPromise<JSString> saveSearchJob(JSString id);
 @JS('brandit.retrySearchJob')
 external JSPromise<JSString> retrySearchJob(JSString id);
+@JS('brandit.getProviderSettings')
+external JSPromise<JSString> getProviderSettings();
+@JS('brandit.saveProviderSettings')
+external JSPromise<JSString> saveProviderSettings(JSString raw);
 @JS('brandit.getContactLists')
 external JSPromise<JSString> getContactLists();
 @JS('brandit.renameContactList')
@@ -33,44 +37,72 @@ class _SearchScreenState extends State<SearchScreen> {
   final _urls = TextEditingController();
   final _list = TextEditingController(text: 'New leads');
   final _domain = TextEditingController();
+  final _googleKey = TextEditingController();
+  final _googleCx = TextEditingController();
+  final _youtubeKey = TextEditingController();
+  final _redditToken = TextEditingController();
+  final _instagramToken = TextEditingController();
+  final _instagramUserId = TextEditingController();
   final _selected = <String>{'websites'};
   List<Map<String,dynamic>> _jobs = [];
   List<Map<String,dynamic>> _lists = [];
   bool _busy = false;
   bool _pauseRequested = false;
+  bool _settingsBusy = false;
+  bool _showSettings = false;
   String _message = 'Search jobs are stored locally in this browser.';
   static const _providers = [
     ('websites','Public websites','Ready','Scan public URLs you provide.'),
-    ('google','Google','Needs API','Requires an approved search API integration.'),
-    ('youtube','YouTube','Needs API','Requires authorized YouTube API access.'),
-    ('reddit','Reddit','Needs API','Requires approved Reddit API access.'),
-    ('instagram','Instagram','Unavailable','No approved provider is configured.'),
+    ('google','Google','API key','Programmable Search Engine API key + Search Engine ID.'),
+    ('youtube','YouTube','API key','YouTube Data API v3 key.'),
+    ('reddit','Reddit','OAuth token','Reddit OAuth access token.'),
+    ('instagram','Instagram','Graph API','Business/Creator account ID + access token; query must be a hashtag.'),
   ];
 
   @override
   void initState() { super.initState(); _refresh(); }
   @override
-  void dispose() { _query.dispose(); _urls.dispose(); _list.dispose(); _domain.dispose(); super.dispose(); }
+  void dispose() { _query.dispose(); _urls.dispose(); _list.dispose(); _domain.dispose(); _googleKey.dispose(); _googleCx.dispose(); _youtubeKey.dispose(); _redditToken.dispose(); _instagramToken.dispose(); _instagramUserId.dispose(); super.dispose(); }
 
   Future<void> _refresh() async {
     try {
+      final settings = jsonDecode((await getProviderSettings().toDart).toDart) as Map<String,dynamic>;
+      _googleKey.text = settings['googleApiKey']?.toString() ?? '';
+      _googleCx.text = settings['googleCx']?.toString() ?? '';
+      _youtubeKey.text = settings['youtubeApiKey']?.toString() ?? '';
+      _redditToken.text = settings['redditAccessToken']?.toString() ?? '';
+      _instagramToken.text = settings['instagramAccessToken']?.toString() ?? '';
+      _instagramUserId.text = settings['instagramUserId']?.toString() ?? '';
       final jobs = jsonDecode((await getSearchJobs().toDart).toDart) as List<dynamic>;
       final lists = jsonDecode((await getContactLists().toDart).toDart) as List<dynamic>;
       if (mounted) setState(() { _jobs = jobs.cast<Map<String,dynamic>>(); _lists = lists.cast<Map<String,dynamic>>(); });
     } catch (e) { if (mounted) setState(() => _message = 'Could not load search workspace: $e'); }
   }
 
+  Future<void> _saveSettings() async {
+    setState(()=>_settingsBusy=true);
+    try {
+      await saveProviderSettings(jsonEncode({
+        'googleApiKey':_googleKey.text.trim(),'googleCx':_googleCx.text.trim(),
+        'youtubeApiKey':_youtubeKey.text.trim(),'redditAccessToken':_redditToken.text.trim(),
+        'instagramAccessToken':_instagramToken.text.trim(),'instagramUserId':_instagramUserId.text.trim(),
+      }).toJS).toDart;
+      if(mounted) _notify('Provider credentials saved locally in this Chrome profile.');
+    } catch(e) { if(mounted) _notify('Could not save provider settings: $e',true); }
+    finally { if(mounted) setState(()=>_settingsBusy=false); }
+  }
+
   Future<void> _start() async {
     final urls = _urls.text.split(RegExp(r'[\r\n,]+')).map((e)=>e.trim()).where((e)=>e.isNotEmpty).toList();
     if (_query.text.trim().isEmpty) { _notify('Enter a search query first.', true); return; }
-    if (!_selected.contains('websites')) { _notify('Select Public websites to run the available provider. Other providers need API configuration.', true); return; }
-    if (urls.isEmpty) { _notify('Add public website URLs to scan. The query is saved as search context; it is not sent to an external search engine.', true); return; }
+    if (_selected.isEmpty) { _notify('Select at least one provider.', true); return; }
+    if (urls.isEmpty && !_selected.any((value)=>value!='websites')) { _notify('Add public website URLs or select an API-backed provider.', true); return; }
     setState(()=>_busy=true);
     try {
       final raw = jsonEncode({'query':_query.text.trim(),'urls':urls,'platforms':_selected.toList(),'listName':_list.text.trim(),'filters':{'domain':_domain.text.trim()}});
       await prepareSearch(raw.toJS).toDart;
       await _refresh();
-      if (mounted) _notify('Search job created. Use Run / resume to process its pages.');
+      if (mounted) _notify('Search job created. Run it to discover results and scan their public pages.');
     } catch(e) { if (mounted) _notify(e.toString(), true); }
     finally { if (mounted) setState(()=>_busy=false); }
   }
@@ -87,7 +119,8 @@ class _SearchScreenState extends State<SearchScreen> {
         latest = updated;
         await _refresh();
         if (_pauseRequested) { _message = 'Paused safely at page ${updated['nextIndex']}. Your checkpoint is saved.'; break; }
-        if ((updated['status'] == 'completed') || (updated['nextIndex'] as int? ?? 0) >= (updated['urls'] as List? ?? []).length) break;
+        final noUrlsLeft = (updated['nextIndex'] as int? ?? 0) >= (updated['urls'] as List? ?? []).length;
+        if (updated['status'] == 'completed' || (noUrlsLeft && (updated['providerErrors'] as Map? ?? {}).isNotEmpty)) break;
         if (!mounted) return;
         setState(()=>_message = 'Processed ${updated['nextIndex']} / ${(updated['urls'] as List).length} pages. Checkpoint saved; continuing…');
       }
@@ -155,14 +188,29 @@ class _SearchScreenState extends State<SearchScreen> {
       const Text('PLATFORMS',style:TextStyle(fontSize:10,fontWeight:FontWeight.w800,letterSpacing:1,color:Colors.white54)),
       const SizedBox(height:6),
       ..._providers.map((p)=>Container(margin:const EdgeInsets.only(bottom:6),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(10)),child:CheckboxListTile(
-        dense:true, value:_selected.contains(p.$1), onChanged:p.$3=='Ready'? (v)=>setState(()=>v==true?_selected.add(p.$1):_selected.remove(p.$1)):null,
+        dense:true, value:_selected.contains(p.$1), onChanged:(v)=>setState(()=>v==true?_selected.add(p.$1):_selected.remove(p.$1)),
         activeColor:_accent,title:Text(p.$2,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w700)),
         subtitle:Text('${p.$3} • ${p.$4}',style:const TextStyle(fontSize:9,color:Colors.white54)),
       ))),
       const SizedBox(height:6),
+      Container(decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(11)),child:Column(children:[
+        ListTile(dense:true,title:const Text('API PROVIDER SETTINGS',style:TextStyle(fontSize:10,fontWeight:FontWeight.w800,letterSpacing:1)),subtitle:const Text('Credentials are stored locally in Chrome storage.',style:TextStyle(fontSize:9,color:Colors.white54)),trailing:IconButton(onPressed:()=>setState(()=>_showSettings=!_showSettings),icon:Icon(_showSettings?Icons.expand_less:Icons.expand_more))),
+        if(_showSettings) Padding(padding:const EdgeInsets.fromLTRB(10,0,10,12),child:Column(children:[
+          TextField(controller:_googleKey,obscureText:true,decoration:const InputDecoration(labelText:'Google API key')),
+          TextField(controller:_googleCx,decoration:const InputDecoration(labelText:'Google Programmable Search Engine ID (cx)')),
+          TextField(controller:_youtubeKey,obscureText:true,decoration:const InputDecoration(labelText:'YouTube Data API key')),
+          TextField(controller:_redditToken,obscureText:true,decoration:const InputDecoration(labelText:'Reddit OAuth access token')),
+          TextField(controller:_instagramToken,obscureText:true,decoration:const InputDecoration(labelText:'Instagram Graph API access token')),
+          TextField(controller:_instagramUserId,decoration:const InputDecoration(labelText:'Instagram Business/Creator account ID')),
+          const SizedBox(height:8),
+          SizedBox(width:double.infinity,child:OutlinedButton(onPressed:_settingsBusy?null:_saveSettings,child:Text(_settingsBusy?'Saving…':'Save API settings'))),
+          const Text('API credentials are visible to anyone with access to this Chrome profile or extension storage. Use restricted keys and revoke them if exposed.',style:TextStyle(fontSize:9,color:Colors.orangeAccent)),
+        ])),
+      ])),
+      const SizedBox(height:6),
       TextField(controller:_urls,minLines:3,maxLines:5,decoration:const InputDecoration(labelText:'Public website URLs',hintText:'https://example.com/contact\nhttps://another-site.com/about',alignLabelWithHint:true)),
       const SizedBox(height:8),
-      TextField(controller:_domain,decoration:const InputDecoration(labelText:'Optional domain filter',hintText:'example.com')),
+      TextField(controller:_domain,decoration:const InputDecoration(labelText:'Optional domain filter',hintText:'example.com (also filters API results)')),
       const SizedBox(height:8),
       TextField(controller:_list,decoration:const InputDecoration(labelText:'Save results into list',hintText:'New leads')),
       const SizedBox(height:10),
@@ -176,6 +224,7 @@ class _SearchScreenState extends State<SearchScreen> {
         Text(job['query']?.toString()??'Untitled search',style:const TextStyle(fontSize:12,fontWeight:FontWeight.w700)),
         const SizedBox(height:4),
         Text('${job['status']} • ${job['nextIndex']}/${(job['urls'] as List? ?? []).length} pages • ${(job['records'] as List? ?? []).length} unique emails',style:const TextStyle(fontSize:9,color:Colors.white54)),
+        if((job['providerErrors'] as Map? ?? {}).isNotEmpty) Text('Provider errors: ${(job['providerErrors'] as Map).entries.map((e)=>'${e.key}: ${e.value}').join(' • ')}',style:const TextStyle(fontSize:9,color:Colors.orangeAccent)),
         const SizedBox(height:8),
         Row(children:[
           Expanded(child:OutlinedButton(onPressed:_busy || job['status']=='completed'?null:()=>_run(job),child:Text(job['nextIndex']==0?'Run job':'Resume'))),
