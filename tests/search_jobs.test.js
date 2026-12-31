@@ -19,8 +19,8 @@ function setup() {
     }},
   };
   const window = {};
-  const URLApi = {createObjectURL(){return 'blob:test';},revokeObjectURL(){}};
-  vm.runInNewContext(source,{window,chrome,URL,Blob,URL:URLApi,setTimeout:()=>0,Math,Date});
+  class URLMock extends URL { static createObjectURL(){return 'blob:test';} static revokeObjectURL(){} }
+  vm.runInNewContext(source,{window,chrome,URL:URLMock,Blob,setTimeout:()=>0,Math,Date});
   return {brandit:window.brandit,state,permissions,messages};
 }
 
