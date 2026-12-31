@@ -43,8 +43,9 @@
       if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return;
     }
     const raw = anchor.getAttribute('href') || '';
-    const recipients = raw.replace(/^mailto:/i, '').split(/[?;]/, 1)[0];
-    recipients.split(',').forEach(address => add(address, 'Mailto link'));
+    let recipients = raw.replace(/^mailto:/i, '').split('?', 1)[0];
+    try { recipients = decodeURIComponent(recipients); } catch (_) {}
+    recipients.split(/[;,]/).forEach(address => add(address, 'Mailto link'));
   });
 
   return {
