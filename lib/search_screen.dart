@@ -91,7 +91,9 @@ class _SearchScreenState extends State<SearchScreen> {
         if (!mounted) return;
         setState(()=>_message = 'Processed ${updated['nextIndex']} / ${(updated['urls'] as List).length} pages. Checkpoint saved; continuing…');
       }
-      if (mounted) _notify('Search job finished. Results: ${(latest['records'] as List? ?? []).length} unique emails.');
+      final wasPaused = _pauseRequested;
+      _pauseRequested = false;
+      if (mounted) _notify(wasPaused ? 'Search paused safely at the saved checkpoint.' : 'Search job finished. Results: ${(latest['records'] as List? ?? []).length} unique emails.');
     } catch(e) { if (mounted) _notify('Search paused safely: $e', true); }
     finally { if (mounted) { setState(()=>_busy=false); await _refresh(); } }
   }
