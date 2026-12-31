@@ -69,7 +69,7 @@ test('Instagram Graph API hashtag adapter supports paged public media without pe
     if(String(url).includes('ig_hashtag_search')) return response({data:[{id:'hashtag-9'}]});
     if(calls===2) {
       assert.match(String(url),/recent_media/);
-      return response({data:[{permalink:'https://www.instagram.com/p/abc/',caption:'contact ig@example.com'}],paging:{next:'https://graph.facebook.com/v22.0/hashtag-9/recent_media?after=next&access_token=secret'}});
+      return response({data:[{permalink:'https://www.instagram.com/p/abc/',caption:'contact ig@example.com'}],paging:{next:'https://graph.facebook.com/v27.0/hashtag-9/recent_media?after=next&access_token=secret'}});
     }
     assert.match(String(url),/after=next/);
     assert.match(String(url),/access_token=instagram-token/);
