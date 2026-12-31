@@ -134,9 +134,12 @@
       const domain = String(config.filters?.domain || '').trim().toLowerCase();
       const filteredUrls = domain ? urls.filter(value => new URL(value).hostname.toLowerCase() === domain || new URL(value).hostname.toLowerCase().endsWith('.' + domain)) : urls;
       if (urls.length && !filteredUrls.length && !platforms.some(value => value !== 'websites')) throw new Error('No URLs matched the domain filter.');
+      const providerConfigResult = await chrome.storage.local.get('branditProviderSettings');
+      const providerConfig = providerConfigResult.branditProviderSettings || {};
+      const googleOrigin = providerConfig.serpApiKey ? 'https://serpapi.com/*' : 'https://www.googleapis.com/*';
       const origins = [...new Set([
         ...filteredUrls.map(value => { const u = new URL(value); return u.origin + '/*'; }),
-        ...(platforms.includes('google') ? ['https://serpapi.com/*','https://www.googleapis.com/*'] : []),
+        ...(platforms.includes('google') ? [googleOrigin] : []),
         ...(platforms.includes('youtube') ? ['https://www.googleapis.com/*'] : []),
         ...(platforms.includes('reddit') ? ['https://oauth.reddit.com/*'] : []),
         ...(platforms.includes('instagram') ? ['https://graph.facebook.com/*'] : []),
