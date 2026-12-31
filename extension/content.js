@@ -37,6 +37,11 @@
 
   // mailto links may contain one or more recipients and URL-encoded addresses.
   document.querySelectorAll('a[href^="mailto:" i]').forEach(anchor => {
+    if (typeof anchor.getClientRects === 'function' && anchor.getClientRects().length === 0) return;
+    if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+      const style = window.getComputedStyle(anchor);
+      if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return;
+    }
     const raw = anchor.getAttribute('href') || '';
     const recipients = raw.replace(/^mailto:/i, '').split(/[?;]/, 1)[0];
     recipients.split(',').forEach(address => add(address, 'Mailto link'));
