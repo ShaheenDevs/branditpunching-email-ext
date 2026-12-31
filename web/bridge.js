@@ -173,6 +173,40 @@
       await chrome.storage.local.set({[key]: jobs});
       return json(job);
     },
+    async retrySearchJob(jobId) {
+      const key = 'branditSearchJobs';
+      const stored = await chrome.storage.local.get(key);
+      const jobs = Array.isArray(stored[key]) ? stored[key] : [];
+      const job = jobs.find(item => item.id === jobId);
+      if (!job) throw new Error('Search job was not found.');
+      const failed = job.errors[0];
+      if (!failed) return json(job);
+      const response = await chrome.runtime.sendMessage({type: 'BRANDIT_BULK_SCAN', urls: [failed.url]});
+      if (!response?.ok) throw new Error(response?.error || 'Retry failed.');
+      if ((response.errors || []).length) {
+        job.errors[0] = response.errors[0];
+      } else {
+        job.errors.shift();
+      }
+      for (const page of response.records || []) {
+        for (const found of page.emails || []) {
+          const email = String(found.email || '').trim().toLowerCase();
+          if (!email) continue;
+          const old = job.records.find(item => item.email === email);
+          const entry = {
+            email,
+            sources: [...new Set([...(old?.sources || []), ...(found.sources || []), 'Search: ' + (job.platforms || []).join(', ')])],
+            pageUrls: [...new Set([...(old?.pageUrls || []), page.url || failed.url])],
+            pageTitles: [...new Set([...(old?.pageTitles || []), page.title || ''])].filter(Boolean),
+            scannedAt: page.scannedAt || new Date().toISOString(),
+          };
+          if (old) Object.assign(old, entry); else job.records.push(entry);
+        }
+      }
+      job.updatedAt = new Date().toISOString();
+      await chrome.storage.local.set({[key]: jobs});
+      return json(job);
+    },
     async saveSearchJob(jobId) {
       const jobsResult = await chrome.storage.local.get('branditSearchJobs');
       const jobs = Array.isArray(jobsResult.branditSearchJobs) ? jobsResult.branditSearchJobs : [];
