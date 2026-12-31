@@ -32,15 +32,15 @@ The intended workflow:
 
 ### Search workflow status and platform access
 
-The current Search screen is a working local job manager, not a universal search-engine crawler. It stores the query as search context and scans the public HTTP(S) URLs supplied by the user. The optional domain filter narrows those URLs before permissions are requested. Google, YouTube and Reddit are shown as requiring approved API configuration; Instagram is unavailable until a compliant provider is configured. No search query is silently sent to those services.
+The Search screen now includes provider adapters for Google Programmable Search (Custom Search JSON API), YouTube Data API v3, Reddit OAuth search and Instagram Graph API hashtag discovery. Users must supply their own provider credentials in the Search screen's API settings; credentials are stored locally in Chrome storage. Instagram requires a connected Business/Creator account ID and a single-hashtag query. API quotas, account permissions, scopes and provider availability still apply. The public-website adapter continues to scan URLs supplied by the user. Search results are then scanned as public HTTP(S) pages using the existing bounded scanner.
 
 
 "All platforms" is a provider-integration roadmap, not a promise that every website exposes searchable email data. Each adapter must use an official API, an approved data provider, or public pages that the user is permitted to access. Platform terms, API scopes, rate limits, robots/access restrictions and privacy requirements apply.
 
-- **Google/search engines:** use a documented search provider/API or permitted public search results. Provider quotas, pricing and pagination limits must be surfaced.
-- **YouTube:** use authorized public channel/video discovery and only collect contact information intentionally made public.
-- **Instagram:** use approved API capabilities and permitted public/business data. Do not bypass login, private-account boundaries or platform restrictions.
-- **Reddit:** use approved API/data access and applicable Reddit terms. Do not use unauthorized scraping or evade rate limits.
+- **Google/search engines:** Google Programmable Search uses a user-provided API key and Search Engine ID. Provider quotas and pricing apply.
+- **YouTube:** YouTube Data API v3 searches public channels/videos using a user-provided API key. Only contact information intentionally made public is collected.
+- **Instagram:** Instagram Graph API hashtag discovery requires a connected Business/Creator account and authorized token. It does not search arbitrary private accounts or bypass platform restrictions.
+- **Reddit:** Reddit search uses a user-provided OAuth access token and applicable Reddit terms. Refresh expired tokens through Reddit's authorized flow.
 - **Other websites:** support explicitly permitted public pages and contact pages through a generic adapter.
 
 Provider availability and credentials may be required before an adapter can run. A platform without an approved access path must remain marked unavailable until a compliant integration is configured. The extension must not bypass authentication, CAPTCHAs, paywalls, rate limits or access controls.
@@ -182,11 +182,11 @@ The assistant's editing environment did not have the Flutter/Dart SDK or a Chrom
 
 - Added a dedicated Search workspace with query context, provider selection, URL input, optional domain filter and destination list name.
 - Implemented a public-website URL adapter using the existing bounded, cookie-free scanner and explicit host permission requests.
-- Added honest provider availability states: Google, YouTube and Reddit require approved API configuration; Instagram remains unavailable until an approved integration exists.
+- Added Google Programmable Search, YouTube Data API v3, Reddit OAuth search and Instagram Graph API hashtag adapters, with user-supplied credentials stored locally.
 - Added locally persisted search jobs, per-URL progress checkpoints, resumable processing, safe pause controls, failed-page retry, job history and result saving.
 - Added global normalized-email deduplication, source/page/query/platform attribution merging and named contact-list membership with rename/remove controls.
 - Added Node.js regression tests for job checkpointing, resume behavior, global deduplication and list membership.
-- Search query is stored as job context; it is not currently submitted to Google or another search engine. The user supplies the public URLs to scan.
+- Search queries are submitted only to the selected configured providers. Their discovered public URLs are scanned using the existing bounded page scanner.
 
 ### 2026-12-31 — M7/M8 planning
 
