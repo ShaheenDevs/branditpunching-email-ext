@@ -200,7 +200,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   }
 
   Future<void> _runBulkScan() async {
-    final urls = _bulkController.text.split(RegExp(r'[\s,;]+')).map((e) => e.trim()).where((e) => e.isNotEmpty).toSet().toList();
+    final urls = _bulkController.text.split(RegExp(r'[\r\n]+')).map((e) => e.trim()).where((e) => e.isNotEmpty).toSet().toList();
     if (urls.isEmpty) {
       _notify('Add one or more webpage URLs first.', isError: true);
       return;
