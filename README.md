@@ -98,8 +98,9 @@ Bulk scanning does not send cookies or reuse the user's authenticated browser se
 | M5 — Bulk scanner | Explicit URL list, per-site permission, bounded fetches, results and per-URL errors | Implemented |
 | M6 — QA and release | Regression tests, manual browser verification and production build | Tests added; Flutter build and Chrome runtime QA still required |
 
-## Validation policy
+## Branch and validation policy
 
+- The project uses a single branch: `main`. Work is committed directly to `main`; do not create feature branches.
 GitHub Actions is **manual-only** via `workflow_dispatch`. Pushes and pull requests do not start CI. Do not trigger the workflow unless explicitly requested.
 
 The assistant's editing environment did not have the Flutter/Dart SDK or a Chrome extension runtime, so no Flutter analyzer/build or live Chrome QA is claimed as passed. Run the commands above locally before publishing the extension.
