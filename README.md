@@ -88,7 +88,8 @@ brandit-punching/
 │   ├── content_extractor.test.js
 │   ├── bulk_scanner.test.js
 │   ├── bridge_storage.test.js
-│   └── search_jobs.test.js
+│   ├── search_jobs.test.js
+│   └── provider_adapters.test.js
 ├── pubspec.yaml
 └── README.md
 ```
@@ -125,7 +126,7 @@ Then:
 | `storage` | Save the user's local contact collection |
 | `downloads` | Download CSV exports |
 | `clipboardWrite` | Copy addresses after a user action |
-| Optional host permissions | Access only the specific public sites the user chooses for bulk scanning |
+| Optional host permissions | Access user-selected public sites and the configured search API hosts (Google, Reddit and Meta Graph API) |
 
 Bulk scanning does not send cookies or reuse the user's authenticated browser session. It is a best-effort scan of the server-returned HTML; JavaScript-rendered content and content hidden by complex page CSS may not be represented accurately. It does not crawl links or bypass authentication, CAPTCHAs, paywalls or other access controls.
 
@@ -134,9 +135,10 @@ Bulk scanning does not send cookies or reuse the user's authenticated browser se
 - Current-page extraction is initiated by the user and limited to rendered page text and `mailto:` links.
 - Bulk scans are limited to URLs explicitly entered by the user and require a Chrome site-access prompt.
 - Local saved data stays in Chrome local storage unless the user exports it.
-- No addresses are transmitted to a Brandit Punching backend.
+- No addresses are transmitted to a Brandit Punching backend. When a provider is selected, the search query is sent to that provider; public result pages are fetched directly by the extension.
+- Provider API keys/tokens are stored in local Chrome extension storage and are transmitted to the corresponding provider only when that provider is used. Treat access to the Chrome profile as access to those credentials.
 - Use only for legitimate contact discovery. Follow applicable privacy, anti-spam and website terms.
-- The planned search feature must remain transparent about the source and collection method for each contact. Do not collect private, restricted or non-public personal information.
+- Search results retain the source provider, source URL and query attribution where available. Use only for legitimate contact discovery. Do not collect private, restricted or non-public personal information.
 
 ## Milestone tracker
 
