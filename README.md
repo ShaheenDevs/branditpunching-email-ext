@@ -10,7 +10,7 @@ A Flutter-powered Chrome extension for discovering, extracting, organizing and e
 - **CSV export:** downloads an Excel-friendly UTF-8 CSV with a BOM and quoted/escaped fields.
 - **Bulk scanner:** scans up to 20 user-entered public HTTP(S) URLs after requesting per-site host permission. Requests omit cookies, limit each response to 2 MB and time out after 12 seconds. Failed URLs are reported separately.
 
-## Upcoming product direction — Search-based lead discovery
+## Search-based lead discovery
 
 The next version turns Brandit Punching from a page extractor into a search-driven public business-contact discovery tool.
 
@@ -29,6 +29,17 @@ The intended workflow:
 |---|---|---|
 | **M7 — Search & platform discovery** | Add a dedicated Search page; query input; platform selection; filters; source-adapter interface; search job creation; public result discovery and email extraction; per-platform progress and error reporting. Start with source adapters that can be implemented using documented/authorized access. | A user can create a search, choose platforms and filters, start discovery, see per-platform results/progress, and save discovered contacts into a named list. Unsupported or unavailable providers are clearly identified; no provider is falsely reported as searched. |
 | **M8 — Resumable engine, deduplication & groups** | Persist search history and job state; per-platform checkpoints/cursors; processed-result tracking; pause/resume/retry; atomic result-plus-checkpoint persistence; global normalized-email uniqueness; merge source attribution; list management; progress/history UI; regression tests and release documentation. | Restarting the extension resumes from the last committed checkpoint without intentionally reprocessing completed result pages. Duplicate email addresses never create duplicate master contacts. Repeated discoveries enrich source metadata and can associate one contact with multiple lists. Users can review, rename, delete list membership and export each list as CSV. |
+
+### Configure search providers
+
+Open the Search tab, expand **API Provider Settings**, enter the credentials for the providers you intend to use, and save. Credentials remain in this browser profile's local extension storage; they are not sent to a Brandit Punching server.
+
+- **Google:** create a Programmable Search Engine, copy its Search Engine ID (`cx`), enable the Custom Search JSON API in a Google Cloud project, and provide its API key. The configured search engine controls which web content is searched.
+- **YouTube:** enable YouTube Data API v3 in a Google Cloud project and provide an API key.
+- **Reddit:** create an approved Reddit application and provide a valid OAuth bearer access token with read/search access. Tokens expire; replace an expired token in settings.
+- **Instagram:** connect an Instagram Business/Creator account to the Meta Graph API, provide its account ID and an access token with the required hashtag-search permissions. Enter a single hashtag such as `#marketing`; arbitrary keyword search and private-account access are not supported.
+
+Use provider credentials with appropriate API restrictions and quotas. Because this is a browser extension, anyone with access to the Chrome profile or extension storage can access locally stored credentials. Do not use unrestricted production secrets in a shared browser profile. Revoke credentials if the profile is compromised.
 
 ### Search workflow status and platform access
 
