@@ -95,19 +95,39 @@
       return json({ok: true, count: rows.length});
     },
 
+    async getProviderSettings() {
+      const result = await chrome.storage.local.get('branditProviderSettings');
+      return json(result.branditProviderSettings || {});
+    },
+    async saveProviderSettings(raw) {
+      const incoming = parse(raw) || {};
+      const allowed = ['googleApiKey','googleCx','youtubeApiKey','redditAccessToken','instagramAccessToken','instagramUserId'];
+      const clean = {};
+      for (const key of allowed) clean[key] = String(incoming[key] || '').trim();
+      await chrome.storage.local.set({branditProviderSettings: clean});
+      return json({ok:true});
+    },
     async prepareSearch(raw) {
       const config = parse(raw);
-      if (!config || !Array.isArray(config.urls) || !config.urls.length) throw new Error('Add at least one public website URL.');
+      if (!config || !Array.isArray(config.urls)) throw new Error('Invalid search configuration.');
+      const platforms = Array.isArray(config.platforms) ? config.platforms : [];
+      if (!platforms.length) throw new Error('Select at least one search provider.');
+      if (!config.urls.length && !platforms.some(value => value !== 'websites')) throw new Error('Add public website URLs or select a configured search provider.');
       const urls = [...new Set(config.urls.map(value => {
         const url = new URL(String(value).trim());
         if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('Only public HTTP and HTTPS URLs are supported.');
         return url.href;
       }))];
-      if (urls.length > 20) throw new Error('A search job can contain up to 20 URLs.');
+      if (urls.length > 20) throw new Error('A search job can contain up to 20 manual URLs.');
       const domain = String(config.filters?.domain || '').trim().toLowerCase();
       const filteredUrls = domain ? urls.filter(value => new URL(value).hostname.toLowerCase() === domain || new URL(value).hostname.toLowerCase().endsWith('.' + domain)) : urls;
       if (!filteredUrls.length) throw new Error('No URLs matched the domain filter.');
-      const origins = [...new Set(filteredUrls.map(value => { const u = new URL(value); return u.origin + '/*'; }))];
+      const origins = [...new Set([
+        ...filteredUrls.map(value => { const u = new URL(value); return u.origin + '/*'; }),
+        ...(platforms.includes('google') || platforms.includes('youtube') ? ['https://www.googleapis.com/*'] : []),
+        ...(platforms.includes('reddit') ? ['https://oauth.reddit.com/*'] : []),
+        ...(platforms.includes('instagram') ? ['https://graph.facebook.com/*'] : []),
+      ])];
       const granted = await chrome.permissions.request({origins});
       if (!granted) throw new Error('Site access was not granted. The search job was not started.');
       const key = 'branditSearchJobs';
@@ -116,10 +136,12 @@
       const job = {
         id: 'job_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8),
         query: String(config.query || '').trim(),
-        platforms: Array.isArray(config.platforms) ? config.platforms : ['websites'],
+        platforms,
         filters: config.filters || {},
         listName: String(config.listName || 'New leads').trim() || 'New leads',
         urls: filteredUrls, nextIndex: 0, status: 'ready', records: [], errors: [],
+        providerState: Object.fromEntries(platforms.filter(value=>value!=='websites').map(value=>[value,{cursor:null,done:false}])),
+        providerErrors: {}, discoveryComplete: !platforms.some(value=>value!=='websites'),
         createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
       };
       jobs.unshift(job);
@@ -136,8 +158,45 @@
       const jobs = Array.isArray(stored[key]) ? stored[key] : [];
       const job = jobs.find(item => item.id === jobId);
       if (!job) throw new Error('Search job was not found.');
-      if (job.nextIndex >= job.urls.length) {
-        job.status = 'completed';
+      if (job.nextIndex >= job.urls.length && !job.discoveryComplete) {
+        job.status = 'discovering';
+        await chrome.storage.local.set({[key]: jobs});
+        const discovery = await chrome.runtime.sendMessage({type:'BRANDIT_DISCOVER',query:job.query,providers:job.platforms,providerState:job.providerState});
+        if (!discovery?.ok) {
+          job.providerErrors = {discovery:discovery?.error || 'Search provider discovery failed.'};
+          job.status = 'paused';
+          job.updatedAt = new Date().toISOString();
+          await chrome.storage.local.set({[key]:jobs});
+          return json(job);
+        }
+        for (const [provider,result] of Object.entries(discovery.results || {})) {
+          const previous=job.providerState[provider] || {cursor:null,done:false};
+          job.providerState[provider]={cursor:result.nextCursor || null,done:!!result.done};
+          for (const item of result.items || []) {
+            try {
+              const url=new URL(item.url);
+              if (!['http:','https:'].includes(url.protocol) || url.username || url.password) continue;
+              if (job.filters?.domain) {
+                const domain=String(job.filters.domain).toLowerCase();
+                if (url.hostname.toLowerCase()!==domain && !url.hostname.toLowerCase().endsWith('.'+domain)) continue;
+              }
+              if (!job.urls.includes(url.href)) job.urls.push(url.href);
+              job.discoveredMeta=job.discoveredMeta || {};
+              job.discoveredMeta[url.href]={title:item.title || '',provider:item.source || provider};
+            } catch (_) {}
+          }
+        }
+        job.providerErrors=discovery.errors || {};
+        job.discoveryComplete=Object.values(job.providerState).every(value=>value.done);
+        job.updatedAt=new Date().toISOString();
+        if (job.nextIndex >= job.urls.length) {
+          job.status=Object.keys(job.providerErrors).length ? 'paused' : (job.discoveryComplete ? 'completed' : 'discovering');
+          await chrome.storage.local.set({[key]:jobs});
+          return json(job);
+        }
+      }
+      if (job.nextIndex >= job.urls.length && job.discoveryComplete) {
+        job.status = Object.keys(job.providerErrors || {}).length ? 'paused' : 'completed';
         await chrome.storage.local.set({[key]: jobs});
         return json(job);
       }
@@ -168,7 +227,7 @@
       }
       // Advance only after this URL's results and errors have been added to the persisted job.
       job.nextIndex += 1;
-      job.status = job.nextIndex >= job.urls.length ? 'completed' : 'paused';
+      job.status = job.nextIndex >= job.urls.length && job.discoveryComplete ? 'completed' : 'paused';
       job.updatedAt = new Date().toISOString();
       await chrome.storage.local.set({[key]: jobs});
       return json(job);
