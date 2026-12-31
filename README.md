@@ -32,7 +32,7 @@ The intended workflow:
 
 ### Search workflow status and platform access
 
-The Search screen now includes provider adapters for Google Programmable Search (Custom Search JSON API), YouTube Data API v3, Reddit OAuth search and Instagram Graph API hashtag discovery. Users must supply their own provider credentials in the Search screen's API settings; credentials are stored locally in Chrome storage. Instagram requires a connected Business/Creator account ID and a single-hashtag query. API quotas, account permissions, scopes and provider availability still apply. The public-website adapter continues to scan URLs supplied by the user. Search results are then scanned as public HTTP(S) pages using the existing bounded scanner.
+The Search screen now includes live provider adapters for Google Programmable Search (Custom Search JSON API), YouTube Data API v3, Reddit OAuth search and Instagram Graph API hashtag discovery. Provider result snippets/captions are also checked for publicly supplied email addresses before result URLs are scanned. Users must supply their own provider credentials in the Search screen's API settings; credentials are stored locally in Chrome storage. Instagram requires a connected Business/Creator account ID and a single-hashtag query. API quotas, account permissions, scopes and provider availability still apply. The public-website adapter continues to scan URLs supplied by the user. Search results are then scanned as public HTTP(S) pages using the existing bounded scanner.
 
 
 "All platforms" is a provider-integration roadmap, not a promise that every website exposes searchable email data. Each adapter must use an official API, an approved data provider, or public pages that the user is permitted to access. Platform terms, API scopes, rate limits, robots/access restrictions and privacy requirements apply.
@@ -149,8 +149,8 @@ Bulk scanning does not send cookies or reuse the user's authenticated browser se
 | M4 — Export | UTF-8 BOM CSV export from current, bulk or saved results | Implemented |
 | M5 — Bulk scanner | Explicit URL list, per-site permission, bounded fetches, results and per-URL errors | Implemented |
 | M6 — QA and release | Regression tests, manual browser verification and production build | Tests added; Flutter build and Chrome runtime QA still required |
-| **M7 — Search & platform discovery** | Search page, platform selectors, filters, source adapters and discovery jobs | **Initial implementation committed; approved provider API integrations still require configuration** |
-| **M8 — Resumable engine, deduplication & groups** | Search history, checkpoints, pause/resume, global uniqueness, source merging and list management | **Local checkpoints, global email deduplication and named lists implemented; manual QA pending** |
+| **M7 — Search & platform discovery** | Search page, provider adapters, API credential settings, discovery and public page scanning | **Implemented; provider credentials and live account/API validation required** |
+| **M8 — Resumable engine, deduplication & groups** | Search history, per-provider cursors, pause/resume, global uniqueness, source merging and named lists | **Implemented; manual QA pending** |
 
 ## Branch and validation policy
 
@@ -183,6 +183,7 @@ The assistant's editing environment did not have the Flutter/Dart SDK or a Chrom
 - Added a dedicated Search workspace with query context, provider selection, URL input, optional domain filter and destination list name.
 - Implemented a public-website URL adapter using the existing bounded, cookie-free scanner and explicit host permission requests.
 - Added Google Programmable Search, YouTube Data API v3, Reddit OAuth search and Instagram Graph API hashtag adapters, with user-supplied credentials stored locally.
+- Added provider-specific pagination cursors, discovered-result URL queues, optional API host permissions and email extraction from provider-provided snippets/captions.
 - Added locally persisted search jobs, per-URL progress checkpoints, resumable processing, safe pause controls, failed-page retry, job history and result saving.
 - Added global normalized-email deduplication, source/page/query/platform attribution merging and named contact-list membership with rename/remove controls.
 - Added Node.js regression tests for job checkpointing, resume behavior, global deduplication and list membership.
