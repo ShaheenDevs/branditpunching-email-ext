@@ -9,6 +9,8 @@ A Flutter-powered Chrome extension for discovering, extracting, organizing and e
 - **Saved collection:** stores contacts in `chrome.storage.local`, merges duplicates, retains source metadata, supports search, individual removal and clear-all.
 - **CSV export:** downloads an Excel-friendly UTF-8 CSV with a BOM and quoted/escaped fields.
 - **Bulk scanner:** scans up to 20 user-entered public HTTP(S) URLs after requesting per-site host permission. Requests omit cookies, limit each response to 2 MB and time out after 12 seconds. Failed URLs are reported separately.
+- **Search-based discovery:** searches Google Programmable Search, YouTube, Reddit and Instagram hashtag results through user-configured APIs, then scans public result pages after a separate site-access approval.
+- **Resumable jobs and contact groups:** saves per-provider pagination checkpoints, supports pause/resume/retry, globally deduplicates emails, merges source attribution and exports named lists as CSV.
 
 ## Search-based lead discovery
 
