@@ -15,7 +15,8 @@
     "https://*/*",
     "https://www.googleapis.com/*",
     "https://oauth.reddit.com/*",
-    "https://graph.facebook.com/*"
+    "https://graph.facebook.com/*",
+    "https://serpapi.com/*"
   ],
   "action": {
     "default_title": "Brandit Punching",
