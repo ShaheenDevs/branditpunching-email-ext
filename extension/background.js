@@ -1,3 +1,77 @@
+
+async function discoverProvider(provider, query, cursor, settings) {
+  const encode = encodeURIComponent;
+  const check = async response => {
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error?.message || data.message || ('Provider returned HTTP ' + response.status));
+    return data;
+  };
+  if (provider === 'google') {
+    if (!settings.googleApiKey || !settings.googleCx) throw new Error('Configure a Google Programmable Search API key and Search Engine ID.');
+    const start = Number(cursor || 1);
+    const url = 'https://www.googleapis.com/customsearch/v1?key=' + encode(settings.googleApiKey) + '&cx=' + encode(settings.googleCx) + '&q=' + encode(query) + '&start=' + start + '&num=10';
+    const data = await check(await fetch(url));
+    return {items:(data.items || []).map(x=>({url:x.link,title:x.title,source:'Google'})),nextCursor:data.queries?.nextPage?.[0]?.startIndex || null,done:!data.queries?.nextPage};
+  }
+  if (provider === 'youtube') {
+    if (!settings.youtubeApiKey) throw new Error('Configure a YouTube Data API key.');
+    const params = new URLSearchParams({key:settings.youtubeApiKey,part:'snippet',q:query,type:'channel,video',maxResults:'25'});
+    if (cursor) params.set('pageToken',cursor);
+    const data = await check(await fetch('https://www.googleapis.com/youtube/v3/search?' + params));
+    const items = (data.items || []).map(x => {
+      const id=x.id || {};
+      const url=id.channelId ? 'https://www.youtube.com/channel/'+id.channelId : id.videoId ? 'https://www.youtube.com/watch?v='+id.videoId : '';
+      return {url,title:x.snippet?.title || '',source:'YouTube'};
+    }).filter(x=>x.url);
+    return {items,nextCursor:data.nextPageToken || null,done:!data.nextPageToken};
+  }
+  if (provider === 'reddit') {
+    if (!settings.redditAccessToken) throw new Error('Configure a Reddit OAuth access token.');
+    const params = new URLSearchParams({q:query,limit:'25',sort:'relevance',type:'link'});
+    if (cursor) params.set('after',cursor);
+    const response = await fetch('https://oauth.reddit.com/search?' + params,{headers:{Authorization:'Bearer '+settings.redditAccessToken,'User-Agent':'BranditPunching/1.0 (user-authorized lead discovery)'}});
+    const data = await check(response);
+    const children=data.data?.children || [];
+    return {items:children.map(x=>({url:'https://www.reddit.com'+(x.data?.permalink || ''),title:x.data?.title || '',source:'Reddit'})).filter(x=>x.url),nextCursor:data.data?.after || null,done:!data.data?.after};
+  }
+  if (provider === 'instagram') {
+    if (!settings.instagramAccessToken || !settings.instagramUserId) throw new Error('Configure an Instagram Graph API access token and connected Instagram Business/Creator account ID.');
+    if (!/^[#]?\w+$/.test(query.trim())) throw new Error('Instagram hashtag discovery requires a single hashtag, for example #marketing.');
+    const base='https://graph.facebook.com/v22.0/';
+    let url;
+    if (cursor) {
+      url=cursor;
+    } else {
+      const tag=query.trim().replace(/^#/,'');
+      const search=await check(await fetch(base+encode(settings.instagramUserId)+'/ig_hashtag_search?user_id='+encode(settings.instagramUserId)+'&q='+encode(tag)+'&access_token='+encode(settings.instagramAccessToken)));
+      const hashtagId=search.data?.[0]?.id;
+      if (!hashtagId) return {items:[],nextCursor:null,done:true};
+      url=base+encode(hashtagId)+'/recent_media?user_id='+encode(settings.instagramUserId)+'&fields=id,caption,permalink,media_type&limit=25&access_token='+encode(settings.instagramAccessToken);
+    }
+    const data=await check(await fetch(url));
+    const next=data.paging?.next || null;
+    return {items:(data.data || []).map(x=>({url:x.permalink,title:(x.caption || '').slice(0,180),source:'Instagram'})).filter(x=>x.url),nextCursor:next,done:!next};
+  }
+  throw new Error('This search provider is not supported.');
+}
+
+async function discoverSearchProviders(message) {
+  const saved=await chrome.storage.local.get('branditProviderSettings');
+  const settings=saved.branditProviderSettings || {};
+  const results={},errors={};
+  for (const provider of message.providers || []) {
+    if (provider === 'websites') continue;
+    try {
+      const state=(message.providerState || {})[provider] || {};
+      if (state.done) { results[provider]={items:[],nextCursor:null,done:true}; continue; }
+      results[provider]=await discoverProvider(provider,message.query,state.cursor || null,settings);
+    } catch(error) {
+      errors[provider]=error?.message || 'Provider search failed.';
+    }
+  }
+  return {ok:true,results,errors};
+}
+
 const EMAIL_RE = /[a-zA-Z0-9.!#$%&'*+/=?^_\x60{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+/g;
 
 function decodeEntities(value) {
@@ -47,6 +121,10 @@ function isPublicWebUrl(value) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === 'BRANDIT_DISCOVER') {
+    discoverSearchProviders(message).then(sendResponse).catch(error=>sendResponse({ok:false,error:error?.message || 'Provider discovery failed.'}));
+    return true;
+  }
   if (message?.type !== 'BRANDIT_BULK_SCAN') return;
   (async () => {
     const records = [], errors = [];
