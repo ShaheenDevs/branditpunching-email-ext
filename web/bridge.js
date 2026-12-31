@@ -40,6 +40,8 @@
         byEmail.set(key, {
           ...old, ...item, email: key,
           sources: [...new Set([...(old?.sources || []), ...(item.sources || [])])],
+          pageUrls: [...new Set([...(old?.pageUrls || (old?.pageUrl ? [old.pageUrl] : [])), ...(item.pageUrls || (item.pageUrl ? [item.pageUrl] : []))])],
+          pageTitles: [...new Set([...(old?.pageTitles || (old?.pageTitle ? [old.pageTitle] : [])), ...(item.pageTitles || (item.pageTitle ? [item.pageTitle] : []))])],
           savedAt: old?.savedAt || new Date().toISOString(),
         });
       }
@@ -76,10 +78,10 @@
     async exportCsv(raw) {
       const rows = parse(raw);
       if (!Array.isArray(rows)) throw new Error('Invalid CSV data.');
-      const columns = ['email', 'sources', 'pageTitle', 'pageUrl', 'scannedAt', 'savedAt'];
+      const columns = ['email', 'sources', 'pageTitle', 'pageUrl', 'pageTitles', 'pageUrls', 'scannedAt', 'savedAt'];
       const quote = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
       const lines = [columns.join(','), ...rows.map(row => columns.map(key =>
-        quote(key === 'sources' ? (row[key] || []).join('; ') : row[key])
+        quote(['sources', 'pageTitles', 'pageUrls'].includes(key) ? (row[key] || []).join('; ') : row[key])
       ).join(','))];
       const blob = new Blob(['\uFEFF' + lines.join('\r\n')], {type: 'text/csv;charset=utf-8'});
       const url = URL.createObjectURL(blob);
