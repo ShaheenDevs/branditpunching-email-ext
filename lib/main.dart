@@ -120,7 +120,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
         _pageTitle = data['title'] as String? ?? '';
         _pageUrl = data['url'] as String? ?? '';
         _scannedAt = data['scannedAt'] as String? ?? '';
-        _current = results.map((e) => e.copyWith(pageTitle: _pageTitle, pageUrl: _pageUrl, scannedAt: _scannedAt)).toList();
+        _current = results.map((e) => e.copyWith(pageTitle: _pageTitle, pageUrl: _pageUrl, pageTitles: [_pageTitle], pageUrls: [_pageUrl], scannedAt: _scannedAt)).toList();
         _status = results.isEmpty ? 'No email addresses found on this page.' : 'Found ${results.length} unique address${results.length == 1 ? '' : 'es'}.';
       });
     } catch (error) {
@@ -226,7 +226,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
         final time = pageData['scannedAt'] as String? ?? '';
         for (final email in (pageData['emails'] as List<dynamic>? ?? [])) {
           records.add(EmailRecord.fromJson(email as Map<String, dynamic>).copyWith(
-            pageUrl: url, pageTitle: title, scannedAt: time,
+            pageUrl: url, pageTitle: title, pageUrls: [url], pageTitles: [title], scannedAt: time,
           ));
         }
       }
@@ -249,6 +249,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       final old = map[item.email];
       map[item.email] = old == null ? item : old.copyWith(
         sources: {...old.sources, ...item.sources}.toList(),
+        pageUrls: {...old.pageUrls, ...item.pageUrls}.toList(),
+        pageTitles: {...old.pageTitles, ...item.pageTitles}.toList(),
       );
     }
     return map.values.toList()..sort((a, b) => a.email.compareTo(b.email));
@@ -270,7 +272,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   List<EmailRecord> _visible(List<EmailRecord> items) {
     final query = _query.trim().toLowerCase();
     if (query.isEmpty) return items;
-    return items.where((e) => e.email.contains(query) || e.pageTitle.toLowerCase().contains(query) || e.pageUrl.toLowerCase().contains(query) || e.sources.any((s) => s.toLowerCase().contains(query))).toList();
+    return items.where((e) => e.email.contains(query) || e.pageTitle.toLowerCase().contains(query) || e.pageUrl.toLowerCase().contains(query) || e.pageTitles.any((v) => v.toLowerCase().contains(query)) || e.pageUrls.any((v) => v.toLowerCase().contains(query)) || e.sources.any((s) => s.toLowerCase().contains(query))).toList();
   }
 
   @override
@@ -540,7 +542,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
               SelectableText(item.email, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
               const SizedBox(height: 3),
               Text(item.sources.join(' • '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: Colors.white38)),
-              if (item.pageTitle.isNotEmpty) Text(item.pageTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: Colors.white30)),
+              if (item.pageTitles.isNotEmpty || item.pageTitle.isNotEmpty) Text((item.pageTitles.isEmpty ? [item.pageTitle] : item.pageTitles).join(' • '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: Colors.white30)),
             ])),
             IconButton(visualDensity: VisualDensity.compact, tooltip: 'Copy email', onPressed: () => _copyRecords([item]), icon: const Icon(Icons.copy, size: 15)),
             if (savedMode)
@@ -560,6 +562,8 @@ class EmailRecord {
     required this.sources,
     this.pageTitle = '',
     this.pageUrl = '',
+    this.pageTitles = const [],
+    this.pageUrls = const [],
     this.scannedAt = '',
     this.savedAt = '',
   });
@@ -568,6 +572,8 @@ class EmailRecord {
   final List<String> sources;
   final String pageTitle;
   final String pageUrl;
+  final List<String> pageTitles;
+  final List<String> pageUrls;
   final String scannedAt;
   final String savedAt;
 
@@ -576,6 +582,8 @@ class EmailRecord {
         sources: (json['sources'] as List<dynamic>? ?? const []).map((e) => e.toString()).toList(),
         pageTitle: (json['pageTitle'] ?? '').toString(),
         pageUrl: (json['pageUrl'] ?? '').toString(),
+        pageTitles: (json['pageTitles'] as List<dynamic>? ?? ((json['pageTitle'] is String && (json['pageTitle'] as String).isNotEmpty) ? [json['pageTitle']] : const [])).map((e) => e.toString()).toList(),
+        pageUrls: (json['pageUrls'] as List<dynamic>? ?? ((json['pageUrl'] is String && (json['pageUrl'] as String).isNotEmpty) ? [json['pageUrl']] : const [])).map((e) => e.toString()).toList(),
         scannedAt: (json['scannedAt'] ?? '').toString(),
         savedAt: (json['savedAt'] ?? '').toString(),
       );
@@ -584,6 +592,8 @@ class EmailRecord {
     List<String>? sources,
     String? pageTitle,
     String? pageUrl,
+    List<String>? pageTitles,
+    List<String>? pageUrls,
     String? scannedAt,
     String? savedAt,
   }) => EmailRecord(
@@ -591,6 +601,8 @@ class EmailRecord {
         sources: sources ?? this.sources,
         pageTitle: pageTitle ?? this.pageTitle,
         pageUrl: pageUrl ?? this.pageUrl,
+        pageTitles: pageTitles ?? this.pageTitles,
+        pageUrls: pageUrls ?? this.pageUrls,
         scannedAt: scannedAt ?? this.scannedAt,
         savedAt: savedAt ?? this.savedAt,
       );
@@ -600,6 +612,8 @@ class EmailRecord {
         'sources': sources,
         'pageTitle': pageTitle,
         'pageUrl': pageUrl,
+        'pageTitles': pageTitles,
+        'pageUrls': pageUrls,
         'scannedAt': scannedAt,
         'savedAt': savedAt,
       };
