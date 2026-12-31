@@ -9,7 +9,7 @@ A Flutter-powered Chrome extension for discovering, extracting, organizing and e
 - **Saved collection:** stores contacts in `chrome.storage.local`, merges duplicates, retains source metadata, supports search, individual removal and clear-all.
 - **CSV export:** downloads an Excel-friendly UTF-8 CSV with a BOM and quoted/escaped fields.
 - **Bulk scanner:** scans up to 20 user-entered public HTTP(S) URLs after requesting per-site host permission. Requests omit cookies, limit each response to 2 MB and time out after 12 seconds. Failed URLs are reported separately.
-- **Search-based discovery:** searches Google Programmable Search, YouTube, Reddit and Instagram hashtag results through user-configured APIs, then scans public result pages after a separate site-access approval.
+- **Search-based discovery:** searches Google via SerpAPI, YouTube, Reddit and Instagram hashtag results through user-configured APIs, then scans public result pages after a separate site-access approval.
 - **Resumable jobs and contact groups:** saves per-provider pagination checkpoints, supports pause/resume/retry, globally deduplicates emails, merges source attribution and exports named lists as CSV.
 
 ## Search-based lead discovery
@@ -197,7 +197,7 @@ The assistant's editing environment did not have the Flutter/Dart SDK or a Chrom
 
 - Added a dedicated Search workspace with query context, provider selection, URL input, optional domain filter and destination list name.
 - Implemented a public-website URL adapter using the existing bounded, cookie-free scanner and explicit host permission requests.
-- Added Google Programmable Search, YouTube Data API v3, Reddit OAuth search and Instagram Graph API hashtag adapters, with user-supplied credentials stored locally.
+- Added Google via SerpAPI (with a legacy Custom Search JSON API fallback for existing customers), YouTube Data API v3, Reddit OAuth search and Instagram Graph API hashtag adapters, with user-supplied credentials stored locally.
 - Added provider-specific pagination cursors, discovered-result URL queues, optional API host permissions and email extraction from provider-provided snippets/captions.
 - Added locally persisted search jobs, per-URL progress checkpoints, resumable processing, safe pause controls, failed-page retry, job history and result saving.
 - Added global normalized-email deduplication, source/page/query/platform attribution merging and named contact-list membership with rename/remove controls and per-list CSV export.
