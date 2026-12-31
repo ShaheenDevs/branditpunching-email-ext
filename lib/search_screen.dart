@@ -43,6 +43,7 @@ class _SearchScreenState extends State<SearchScreen> {
   final _urls = TextEditingController();
   final _list = TextEditingController(text: 'New leads');
   final _domain = TextEditingController();
+  final _serpApiKey = TextEditingController();
   final _googleKey = TextEditingController();
   final _googleCx = TextEditingController();
   final _youtubeKey = TextEditingController();
@@ -59,7 +60,7 @@ class _SearchScreenState extends State<SearchScreen> {
   String _message = 'Search jobs are stored locally in this browser.';
   static const _providers = [
     ('websites','Public websites','Ready','Scan public URLs you provide.'),
-    ('google','Google','API key','Programmable Search Engine API key + Search Engine ID.'),
+    ('google','Google','API key','SerpAPI key recommended; legacy Google CSE only for existing accounts.'),
     ('youtube','YouTube','API key','YouTube Data API v3 key.'),
     ('reddit','Reddit','OAuth token','Reddit OAuth access token.'),
     ('instagram','Instagram','Graph API','Business/Creator account ID + access token; query must be a hashtag.'),
@@ -68,11 +69,12 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void initState() { super.initState(); _refresh(); }
   @override
-  void dispose() { _query.dispose(); _urls.dispose(); _list.dispose(); _domain.dispose(); _googleKey.dispose(); _googleCx.dispose(); _youtubeKey.dispose(); _redditToken.dispose(); _instagramToken.dispose(); _instagramUserId.dispose(); super.dispose(); }
+  void dispose() { _query.dispose(); _urls.dispose(); _list.dispose(); _domain.dispose(); _serpApiKey.dispose(); _googleKey.dispose(); _googleCx.dispose(); _youtubeKey.dispose(); _redditToken.dispose(); _instagramToken.dispose(); _instagramUserId.dispose(); super.dispose(); }
 
   Future<void> _refresh() async {
     try {
       final settings = jsonDecode((await getProviderSettings().toDart).toDart) as Map<String,dynamic>;
+      _serpApiKey.text = settings['serpApiKey']?.toString() ?? '';
       _googleKey.text = settings['googleApiKey']?.toString() ?? '';
       _googleCx.text = settings['googleCx']?.toString() ?? '';
       _youtubeKey.text = settings['youtubeApiKey']?.toString() ?? '';
@@ -89,7 +91,7 @@ class _SearchScreenState extends State<SearchScreen> {
     setState(()=>_settingsBusy=true);
     try {
       await saveProviderSettings(jsonEncode({
-        'googleApiKey':_googleKey.text.trim(),'googleCx':_googleCx.text.trim(),
+        'serpApiKey':_serpApiKey.text.trim(),'googleApiKey':_googleKey.text.trim(),'googleCx':_googleCx.text.trim(),
         'youtubeApiKey':_youtubeKey.text.trim(),'redditAccessToken':_redditToken.text.trim(),
         'instagramAccessToken':_instagramToken.text.trim(),'instagramUserId':_instagramUserId.text.trim(),
       }).toJS).toDart;
@@ -106,7 +108,7 @@ class _SearchScreenState extends State<SearchScreen> {
     setState(()=>_busy=true);
     try {
       final settings=jsonDecode((await getProviderSettings().toDart).toDart) as Map<String,dynamic>;
-      if(_selected.contains('google') && ((settings['googleApiKey']??'').toString().isEmpty || (settings['googleCx']??'').toString().isEmpty)) throw Exception('Configure the Google API key and Search Engine ID first.');
+      if(_selected.contains('google') && (settings['serpApiKey']??'').toString().isEmpty && ((settings['googleApiKey']??'').toString().isEmpty || (settings['googleCx']??'').toString().isEmpty)) throw Exception('Configure a SerpAPI key for Google search.');
       if(_selected.contains('youtube') && (settings['youtubeApiKey']??'').toString().isEmpty) throw Exception('Configure the YouTube Data API key first.');
       if(_selected.contains('reddit') && (settings['redditAccessToken']??'').toString().isEmpty) throw Exception('Configure a Reddit OAuth access token first.');
       if(_selected.contains('instagram') && ((settings['instagramAccessToken']??'').toString().isEmpty || (settings['instagramUserId']??'').toString().isEmpty)) throw Exception('Configure the Instagram Graph API token and account ID first.');
@@ -229,8 +231,9 @@ class _SearchScreenState extends State<SearchScreen> {
       Container(decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(11)),child:Column(children:[
         ListTile(dense:true,title:const Text('API PROVIDER SETTINGS',style:TextStyle(fontSize:10,fontWeight:FontWeight.w800,letterSpacing:1)),subtitle:const Text('Credentials are stored locally in Chrome storage.',style:TextStyle(fontSize:9,color:Colors.white54)),trailing:IconButton(onPressed:()=>setState(()=>_showSettings=!_showSettings),icon:Icon(_showSettings?Icons.expand_less:Icons.expand_more))),
         if(_showSettings) Padding(padding:const EdgeInsets.fromLTRB(10,0,10,12),child:Column(children:[
-          TextField(controller:_googleKey,obscureText:true,decoration:const InputDecoration(labelText:'Google API key')),
-          TextField(controller:_googleCx,decoration:const InputDecoration(labelText:'Google Programmable Search Engine ID (cx)')),
+          TextField(controller:_serpApiKey,obscureText:true,decoration:const InputDecoration(labelText:'Google Search via SerpAPI key (recommended)')),
+          TextField(controller:_googleKey,obscureText:true,decoration:const InputDecoration(labelText:'Legacy Google Custom Search API key (existing customers only)')),
+          TextField(controller:_googleCx,decoration:const InputDecoration(labelText:'Legacy Google Search Engine ID (cx)')),
           TextField(controller:_youtubeKey,obscureText:true,decoration:const InputDecoration(labelText:'YouTube Data API key')),
           TextField(controller:_redditToken,obscureText:true,decoration:const InputDecoration(labelText:'Reddit OAuth access token')),
           TextField(controller:_instagramToken,obscureText:true,decoration:const InputDecoration(labelText:'Instagram Graph API access token')),
