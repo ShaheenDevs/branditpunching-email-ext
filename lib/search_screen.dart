@@ -10,6 +10,8 @@ external JSPromise<JSString> getSearchJobs();
 external JSPromise<JSString> runSearchJob(JSString id);
 @JS('brandit.saveSearchJob')
 external JSPromise<JSString> saveSearchJob(JSString id);
+@JS('brandit.retrySearchJob')
+external JSPromise<JSString> retrySearchJob(JSString id);
 @JS('brandit.getContactLists')
 external JSPromise<JSString> getContactLists();
 @JS('brandit.renameContactList')
@@ -35,6 +37,7 @@ class _SearchScreenState extends State<SearchScreen> {
   List<Map<String,dynamic>> _jobs = [];
   List<Map<String,dynamic>> _lists = [];
   bool _busy = false;
+  bool _pauseRequested = false;
   String _message = 'Search jobs are stored locally in this browser.';
   static const _providers = [
     ('websites','Public websites','Ready','Scan public URLs you provide.'),
@@ -74,6 +77,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Future<void> _run(Map<String,dynamic> job) async {
     final id = job['id'] as String;
+    _pauseRequested = false;
     setState(()=>_busy=true);
     try {
       Map<String,dynamic> latest = job;
@@ -82,6 +86,7 @@ class _SearchScreenState extends State<SearchScreen> {
         final updated = jsonDecode(raw) as Map<String,dynamic>;
         latest = updated;
         await _refresh();
+        if (_pauseRequested) { _message = 'Paused safely at page ${updated['nextIndex']}. Your checkpoint is saved.'; break; }
         if ((updated['status'] == 'completed') || (updated['nextIndex'] as int? ?? 0) >= (updated['urls'] as List? ?? []).length) break;
         if (!mounted) return;
         setState(()=>_message = 'Processed ${updated['nextIndex']} / ${(updated['urls'] as List).length} pages. Checkpoint saved; continuing…');
@@ -89,6 +94,21 @@ class _SearchScreenState extends State<SearchScreen> {
       if (mounted) _notify('Search job finished. Results: ${(latest['records'] as List? ?? []).length} unique emails.');
     } catch(e) { if (mounted) _notify('Search paused safely: $e', true); }
     finally { if (mounted) { setState(()=>_busy=false); await _refresh(); } }
+  }
+
+  Future<void> _retry(Map<String,dynamic> job) async {
+    setState(()=>_busy=true);
+    try {
+      final raw=(await retrySearchJob((job['id'] as String).toJS).toDart).toDart;
+      final updated=jsonDecode(raw) as Map<String,dynamic>;
+      if(mounted) _notify('Retry complete. Remaining failed pages: ${(updated['errors'] as List? ?? []).length}.');
+    } catch(e) { if(mounted) _notify('Retry failed: $e',true); }
+    finally { if(mounted) {setState(()=>_busy=false); await _refresh();} }
+  }
+
+  void _pause() {
+    _pauseRequested = true;
+    setState(()=>_message='Pause requested. Finishing the current page before stopping…');
   }
 
   Future<void> _save(Map<String,dynamic> job) async {
@@ -157,8 +177,11 @@ class _SearchScreenState extends State<SearchScreen> {
         const SizedBox(height:8),
         Row(children:[
           Expanded(child:OutlinedButton(onPressed:_busy || job['status']=='completed'?null:()=>_run(job),child:Text(job['nextIndex']==0?'Run job':'Resume'))),
-          const SizedBox(width:7),
-          Expanded(child:FilledButton(onPressed:(job['records'] as List? ?? []).isEmpty?null:()=>_save(job),child:Text('Save to "${job['listName']}"'))),
+          const SizedBox(width:5),
+          if(_busy) Expanded(child:OutlinedButton(onPressed:_pause,child:const Text('Pause'))),
+          if((job['errors'] as List? ?? []).isNotEmpty) Expanded(child:OutlinedButton(onPressed:_busy?null:()=>_retry(job),child:const Text('Retry'))),
+          const SizedBox(width:5),
+          Expanded(child:FilledButton(onPressed:(job['records'] as List? ?? []).isEmpty?null:()=>_save(job),child:const Text('Save'))),
         ]),
         if((job['errors'] as List? ?? []).isNotEmpty) Text('${(job['errors'] as List).length} page errors',style:const TextStyle(color:Colors.orangeAccent,fontSize:9)),
       ]))),
