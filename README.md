@@ -28,7 +28,7 @@ The intended workflow:
 | Milestone | Scope | Acceptance criteria |
 |---|---|---|
 | **M7 — Search & platform discovery** | Add a dedicated Search page; query input; platform selection; filters; source-adapter interface; search job creation; public result discovery and email extraction; per-platform progress and error reporting. Start with source adapters that can be implemented using documented/authorized access. | A user can create a search, choose platforms and filters, start discovery, see per-platform results/progress, and save discovered contacts into a named list. Unsupported or unavailable providers are clearly identified; no provider is falsely reported as searched. |
-| **M8 — Resumable engine, deduplication & groups** | Persist search history and job state; per-platform checkpoints/cursors; processed-result tracking; pause/resume/retry; atomic result-plus-checkpoint persistence; global normalized-email uniqueness; merge source attribution; list management; progress/history UI; regression tests and release documentation. | Restarting the extension resumes from the last committed checkpoint without intentionally reprocessing completed result pages. Duplicate email addresses never create duplicate master contacts. Repeated discoveries enrich source metadata and can associate one contact with multiple lists. Users can review, rename and delete lists and export a list. |
+| **M8 — Resumable engine, deduplication & groups** | Persist search history and job state; per-platform checkpoints/cursors; processed-result tracking; pause/resume/retry; atomic result-plus-checkpoint persistence; global normalized-email uniqueness; merge source attribution; list management; progress/history UI; regression tests and release documentation. | Restarting the extension resumes from the last committed checkpoint without intentionally reprocessing completed result pages. Duplicate email addresses never create duplicate master contacts. Repeated discoveries enrich source metadata and can associate one contact with multiple lists. Users can review, rename, delete list membership and export each list as CSV. |
 
 ### Search workflow status and platform access
 
@@ -185,7 +185,7 @@ The assistant's editing environment did not have the Flutter/Dart SDK or a Chrom
 - Added Google Programmable Search, YouTube Data API v3, Reddit OAuth search and Instagram Graph API hashtag adapters, with user-supplied credentials stored locally.
 - Added provider-specific pagination cursors, discovered-result URL queues, optional API host permissions and email extraction from provider-provided snippets/captions.
 - Added locally persisted search jobs, per-URL progress checkpoints, resumable processing, safe pause controls, failed-page retry, job history and result saving.
-- Added global normalized-email deduplication, source/page/query/platform attribution merging and named contact-list membership with rename/remove controls.
+- Added global normalized-email deduplication, source/page/query/platform attribution merging and named contact-list membership with rename/remove controls and per-list CSV export.
 - Added Node.js regression tests for job checkpointing, resume behavior, global deduplication and list membership.
 - Search queries are submitted only to the selected configured providers. Their discovered public URLs are scanned using the existing bounded page scanner.
 
