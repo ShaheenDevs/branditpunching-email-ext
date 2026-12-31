@@ -199,7 +199,7 @@ The assistant's editing environment did not have the Flutter/Dart SDK or a Chrom
 - Added provider-specific pagination cursors, discovered-result URL queues, optional API host permissions and email extraction from provider-provided snippets/captions.
 - Added locally persisted search jobs, per-URL progress checkpoints, resumable processing, safe pause controls, failed-page retry, job history and result saving.
 - Added global normalized-email deduplication, source/page/query/platform attribution merging and named contact-list membership with rename/remove controls and per-list CSV export.
-- Added Node.js regression tests for job checkpointing, resume behavior, global deduplication and list membership.
+- Added Node.js regression tests for job checkpointing, resume behavior, global deduplication, list membership and provider API adapter pagination.
 - Search queries are submitted only to the selected configured providers. Their discovered public URLs are scanned using the existing bounded page scanner.
 
 ### 2026-12-31 — M7/M8 planning
