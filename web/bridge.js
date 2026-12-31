@@ -79,7 +79,7 @@
     async exportCsv(raw) {
       const rows = parse(raw);
       if (!Array.isArray(rows)) throw new Error('Invalid CSV data.');
-      const columns = ['email', 'sources', 'pageTitle', 'pageUrl', 'pageTitles', 'pageUrls', 'scannedAt', 'savedAt'];
+      const columns = ['email', 'sources', 'pageTitle', 'pageUrl', 'pageTitles', 'pageUrls', 'queries', 'sourcePlatforms', 'lists', 'scannedAt', 'savedAt'];
       const quote = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
       const lines = [columns.join(','), ...rows.map(row => columns.map(key =>
         quote(['sources', 'pageTitles', 'pageUrls'].includes(key) ? (row[key] || []).join('; ') : row[key])
@@ -302,6 +302,12 @@
       const next = [...byEmail.values()].sort((a, b) => a.email.localeCompare(b.email));
       await chrome.storage.local.set({[storageKey]: next});
       return json({ok: true, count: next.length, added: next.length - contacts.length, listName: job.listName});
+    },
+    async getContactsForList(name) {
+      const listName=String(name || '').trim();
+      const stored=await chrome.storage.local.get('branditSavedEmails');
+      const contacts=Array.isArray(stored.branditSavedEmails)?stored.branditSavedEmails:[];
+      return json(contacts.filter(contact=>(contact.lists || []).includes(listName)));
     },
     async getContactLists() {
       const stored = await chrome.storage.local.get('branditSavedEmails');
