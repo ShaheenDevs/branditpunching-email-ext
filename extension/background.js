@@ -11,7 +11,7 @@ async function discoverProvider(provider, query, cursor, settings) {
     const start = Number(cursor || 1);
     const url = 'https://www.googleapis.com/customsearch/v1?key=' + encode(settings.googleApiKey) + '&cx=' + encode(settings.googleCx) + '&q=' + encode(query) + '&start=' + start + '&num=10';
     const data = await check(await fetch(url));
-    return {items:(data.items || []).map(x=>({url:x.link,title:x.title,source:'Google'})),nextCursor:data.queries?.nextPage?.[0]?.startIndex || null,done:!data.queries?.nextPage};
+    return {items:(data.items || []).map(x=>({url:x.link,title:x.title,text:x.snippet || '',source:'Google'})),nextCursor:data.queries?.nextPage?.[0]?.startIndex || null,done:!data.queries?.nextPage};
   }
   if (provider === 'youtube') {
     if (!settings.youtubeApiKey) throw new Error('Configure a YouTube Data API key.');
@@ -21,7 +21,7 @@ async function discoverProvider(provider, query, cursor, settings) {
     const items = (data.items || []).map(x => {
       const id=x.id || {};
       const url=id.channelId ? 'https://www.youtube.com/channel/'+id.channelId : id.videoId ? 'https://www.youtube.com/watch?v='+id.videoId : '';
-      return {url,title:x.snippet?.title || '',source:'YouTube'};
+      return {url,title:x.snippet?.title || '',text:x.snippet?.description || '',source:'YouTube'};
     }).filter(x=>x.url);
     return {items,nextCursor:data.nextPageToken || null,done:!data.nextPageToken};
   }
@@ -32,7 +32,7 @@ async function discoverProvider(provider, query, cursor, settings) {
     const response = await fetch('https://oauth.reddit.com/search?' + params,{headers:{Authorization:'Bearer '+settings.redditAccessToken,'User-Agent':'BranditPunching/1.0 (user-authorized lead discovery)'}});
     const data = await check(response);
     const children=data.data?.children || [];
-    return {items:children.map(x=>({url:'https://www.reddit.com'+(x.data?.permalink || ''),title:x.data?.title || '',source:'Reddit'})).filter(x=>x.url),nextCursor:data.data?.after || null,done:!data.data?.after};
+    return {items:children.map(x=>({url:'https://www.reddit.com'+(x.data?.permalink || ''),title:x.data?.title || '',text:(x.data?.selftext || '')+' '+(x.data?.title || ''),source:'Reddit'})).filter(x=>x.url),nextCursor:data.data?.after || null,done:!data.data?.after};
   }
   if (provider === 'instagram') {
     if (!settings.instagramAccessToken || !settings.instagramUserId) throw new Error('Configure an Instagram Graph API access token and connected Instagram Business/Creator account ID.');
@@ -53,7 +53,7 @@ async function discoverProvider(provider, query, cursor, settings) {
     const data=await check(await fetch(url));
     let next=data.paging?.next || null;
     if (next) { const safeNext=new URL(next); safeNext.searchParams.delete('access_token'); next=safeNext.toString(); }
-    return {items:(data.data || []).map(x=>({url:x.permalink,title:(x.caption || '').slice(0,180),source:'Instagram'})).filter(x=>x.url),nextCursor:next,done:!next};
+    return {items:(data.data || []).map(x=>({url:x.permalink,title:(x.caption || '').slice(0,180),text:x.caption || '',source:'Instagram'})).filter(x=>x.url),nextCursor:next,done:!next};
   }
   throw new Error('This search provider is not supported.');
 }
