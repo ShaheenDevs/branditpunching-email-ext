@@ -28,7 +28,8 @@ function createWorker(fetchImpl) {
 
 test('bulk scan extracts visible text and mailto recipients but ignores scripts', async () => {
   const html = '<html><head><title>Contact</title></head><body>' +
-    '<script>hidden@example.com</script><p>Visible Team@Example.com</p>' +
+    '<script>hidden@example.com</script><div hidden>private@example.net</div>' +
+    '<div style="display:none">css-hidden@example.net</div><p>Visible Team@Example.com</p>' +
     '<a href="mailto:sales%40example.com,info@example.org?subject=Hi">Email</a></body></html>';
   const run = createWorker(async url => ({
     ok: true, status: 200, url,
