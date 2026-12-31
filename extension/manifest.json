@@ -3,9 +3,28 @@
   "name": "Brandit Punching",
   "version": "1.2.0",
   "description": "Extract, organize and export publicly visible email addresses from webpages.",
-  "permissions": ["activeTab", "scripting", "storage", "downloads", "clipboardWrite"],
-  "optional_host_permissions": ["http://*/*", "https://*/*"],
-  "action": {"default_title": "Brandit Punching", "default_popup": "popup/index.html"},
-  "background": {"service_worker": "background.js"},
-  "content_security_policy": {"extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"}
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "downloads",
+    "clipboardWrite"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*",
+    "https://www.googleapis.com/*",
+    "https://oauth.reddit.com/*",
+    "https://graph.facebook.com/*"
+  ],
+  "action": {
+    "default_title": "Brandit Punching",
+    "default_popup": "popup/index.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
+  }
 }
