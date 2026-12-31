@@ -8,6 +8,8 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'web', 'bridge.js'), '
 
 function createBridge() {
   const state = {};
+  const downloads = [];
+  let exportedBlob;
   const chrome = {
     storage: {
       local: {
@@ -15,10 +17,15 @@ function createBridge() {
         async set(values) { Object.assign(state, values); },
       },
     },
+    downloads: {async download(options) { downloads.push(options); return 1; }},
   };
   const window = {};
-  vm.runInNewContext(source, {window, chrome});
-  return {brandit: window.brandit, state};
+  const URLApi = {
+    createObjectURL(blob) { exportedBlob = blob; return 'blob:brandit-test'; },
+    revokeObjectURL() {},
+  };
+  vm.runInNewContext(source, {window, chrome, Blob, URL: URLApi, setTimeout: () => 0});
+  return {brandit: window.brandit, state, downloads, getExportedBlob: () => exportedBlob};
 }
 
 test('saved contacts merge duplicates and preserve source metadata', async () => {
@@ -47,4 +54,21 @@ test('saved contacts can be removed and cleared', async () => {
   assert.deepEqual(JSON.parse(await brandit.getSavedEmails()).map(item => item.email), ['two@example.com']);
   await brandit.clearSavedEmails();
   assert.deepEqual(JSON.parse(await brandit.getSavedEmails()), []);
+});
+
+test('CSV export downloads UTF-8 BOM data with escaped CSV fields', async () => {
+  const {brandit, downloads, getExportedBlob} = createBridge();
+  await brandit.exportCsv(JSON.stringify([{
+    email: 'sales@example.com',
+    sources: ['Visible page text'],
+    pageTitle: 'Sales, "HQ"',
+    pageUrl: 'https://example.com',
+    pageTitles: ['Sales, "HQ"'],
+    pageUrls: ['https://example.com'],
+  }]));
+  assert.equal(downloads.length, 1);
+  assert.equal(downloads[0].filename, 'brandit-punching-emails.csv');
+  const csv = await getExportedBlob().text();
+  assert.equal(csv.charCodeAt(0), 0xFEFF);
+  assert.ok(csv.includes('"Sales, ""HQ"""'));
 });
