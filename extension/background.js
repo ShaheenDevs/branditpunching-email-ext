@@ -40,7 +40,9 @@ async function discoverProvider(provider, query, cursor, settings) {
     const base='https://graph.facebook.com/v22.0/';
     let url;
     if (cursor) {
-      url=cursor;
+      const pageUrl=new URL(cursor);
+      pageUrl.searchParams.set('access_token',settings.instagramAccessToken);
+      url=pageUrl.toString();
     } else {
       const tag=query.trim().replace(/^#/,'');
       const search=await check(await fetch(base+encode(settings.instagramUserId)+'/ig_hashtag_search?user_id='+encode(settings.instagramUserId)+'&q='+encode(tag)+'&access_token='+encode(settings.instagramAccessToken)));
@@ -49,7 +51,8 @@ async function discoverProvider(provider, query, cursor, settings) {
       url=base+encode(hashtagId)+'/recent_media?user_id='+encode(settings.instagramUserId)+'&fields=id,caption,permalink,media_type&limit=25&access_token='+encode(settings.instagramAccessToken);
     }
     const data=await check(await fetch(url));
-    const next=data.paging?.next || null;
+    let next=data.paging?.next || null;
+    if (next) { const safeNext=new URL(next); safeNext.searchParams.delete('access_token'); next=safeNext.toString(); }
     return {items:(data.data || []).map(x=>({url:x.permalink,title:(x.caption || '').slice(0,180),source:'Instagram'})).filter(x=>x.url),nextCursor:next,done:!next};
   }
   throw new Error('This search provider is not supported.');
