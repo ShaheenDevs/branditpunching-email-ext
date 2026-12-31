@@ -30,7 +30,10 @@ The intended workflow:
 | **M7 — Search & platform discovery** | Add a dedicated Search page; query input; platform selection; filters; source-adapter interface; search job creation; public result discovery and email extraction; per-platform progress and error reporting. Start with source adapters that can be implemented using documented/authorized access. | A user can create a search, choose platforms and filters, start discovery, see per-platform results/progress, and save discovered contacts into a named list. Unsupported or unavailable providers are clearly identified; no provider is falsely reported as searched. |
 | **M8 — Resumable engine, deduplication & groups** | Persist search history and job state; per-platform checkpoints/cursors; processed-result tracking; pause/resume/retry; atomic result-plus-checkpoint persistence; global normalized-email uniqueness; merge source attribution; list management; progress/history UI; regression tests and release documentation. | Restarting the extension resumes from the last committed checkpoint without intentionally reprocessing completed result pages. Duplicate email addresses never create duplicate master contacts. Repeated discoveries enrich source metadata and can associate one contact with multiple lists. Users can review, rename and delete lists and export a list. |
 
-### Platform access and boundaries
+### Search workflow status and platform access
+
+The current Search screen is a working local job manager, not a universal search-engine crawler. It stores the query as search context and scans the public HTTP(S) URLs supplied by the user. The optional domain filter narrows those URLs before permissions are requested. Google, YouTube and Reddit are shown as requiring approved API configuration; Instagram is unavailable until a compliant provider is configured. No search query is silently sent to those services.
+
 
 "All platforms" is a provider-integration roadmap, not a promise that every website exposes searchable email data. Each adapter must use an official API, an approved data provider, or public pages that the user is permitted to access. Platform terms, API scopes, rate limits, robots/access restrictions and privacy requirements apply.
 
@@ -73,6 +76,7 @@ Flutter Web cannot call Chrome extension APIs directly. The JavaScript bridge an
 ```text
 brandit-punching/
 ├── lib/main.dart
+├── lib/search_screen.dart
 ├── web/index.html
 ├── web/bridge.js
 ├── extension/
@@ -175,7 +179,7 @@ The assistant's editing environment did not have the Flutter/Dart SDK or a Chrom
 
 ### 2026-12-31 — M7/M8 initial implementation
 
-- Added a dedicated Search workspace with query context, provider selection, URL input, optional domain-filter field and destination list name.
+- Added a dedicated Search workspace with query context, provider selection, URL input, optional domain filter and destination list name.
 - Implemented a public-website URL adapter using the existing bounded, cookie-free scanner and explicit host permission requests.
 - Added honest provider availability states: Google, YouTube and Reddit require approved API configuration; Instagram remains unavailable until an approved integration exists.
 - Added locally persisted search jobs, per-URL progress checkpoints, resumable processing, job history and result saving.
