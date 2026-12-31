@@ -76,15 +76,17 @@ class _SearchScreenState extends State<SearchScreen> {
     final id = job['id'] as String;
     setState(()=>_busy=true);
     try {
+      Map<String,dynamic> latest = job;
       while (mounted) {
         final raw = (await runSearchJob(id.toJS).toDart).toDart;
         final updated = jsonDecode(raw) as Map<String,dynamic>;
+        latest = updated;
         await _refresh();
         if ((updated['status'] == 'completed') || (updated['nextIndex'] as int? ?? 0) >= (updated['urls'] as List? ?? []).length) break;
         if (!mounted) return;
         setState(()=>_message = 'Processed ${updated['nextIndex']} / ${(updated['urls'] as List).length} pages. Checkpoint saved; continuing…');
       }
-      if (mounted) _notify('Search job finished. Results: ${job['records'] is List ? (job['records'] as List).length : 0} (refreshing latest state).');
+      if (mounted) _notify('Search job finished. Results: ${(latest['records'] as List? ?? []).length} unique emails.');
     } catch(e) { if (mounted) _notify('Search paused safely: $e', true); }
     finally { if (mounted) { setState(()=>_busy=false); await _refresh(); } }
   }
