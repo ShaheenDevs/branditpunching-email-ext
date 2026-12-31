@@ -546,6 +546,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
               const SizedBox(height: 3),
               Text(item.sources.join(' • '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: Colors.white38)),
               if (item.pageTitles.isNotEmpty || item.pageTitle.isNotEmpty) Text((item.pageTitles.isEmpty ? [item.pageTitle] : item.pageTitles).join(' • '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: Colors.white30)),
+              if (item.lists.isNotEmpty) Text('Lists: ${item.lists.join(', ')}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: _accent)),
             ])),
             IconButton(visualDensity: VisualDensity.compact, tooltip: 'Copy email', onPressed: () => _copyRecords([item]), icon: const Icon(Icons.copy, size: 15)),
             if (savedMode)
@@ -569,6 +570,7 @@ class EmailRecord {
     this.pageUrls = const [],
     this.scannedAt = '',
     this.savedAt = '',
+    this.lists = const [],
   });
 
   final String email;
@@ -579,6 +581,7 @@ class EmailRecord {
   final List<String> pageUrls;
   final String scannedAt;
   final String savedAt;
+  final List<String> lists;
 
   factory EmailRecord.fromJson(Map<String, dynamic> json) => EmailRecord(
         email: (json['email'] ?? '').toString(),
@@ -589,6 +592,7 @@ class EmailRecord {
         pageUrls: (json['pageUrls'] as List<dynamic>? ?? ((json['pageUrl'] is String && (json['pageUrl'] as String).isNotEmpty) ? [json['pageUrl']] : const [])).map((e) => e.toString()).toList(),
         scannedAt: (json['scannedAt'] ?? '').toString(),
         savedAt: (json['savedAt'] ?? '').toString(),
+        lists: (json['lists'] as List<dynamic>? ?? const []).map((e) => e.toString()).toList(),
       );
 
   EmailRecord copyWith({
@@ -599,6 +603,7 @@ class EmailRecord {
     List<String>? pageUrls,
     String? scannedAt,
     String? savedAt,
+    List<String>? lists,
   }) => EmailRecord(
         email: email,
         sources: sources ?? this.sources,
@@ -608,6 +613,7 @@ class EmailRecord {
         pageUrls: pageUrls ?? this.pageUrls,
         scannedAt: scannedAt ?? this.scannedAt,
         savedAt: savedAt ?? this.savedAt,
+        lists: lists ?? this.lists,
       );
 
   Map<String, dynamic> toJson() => {
@@ -619,5 +625,6 @@ class EmailRecord {
         'pageUrls': pageUrls,
         'scannedAt': scannedAt,
         'savedAt': savedAt,
+        'lists': lists,
       };
 }
