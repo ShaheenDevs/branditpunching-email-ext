@@ -49,4 +49,10 @@ test('search results deduplicate globally and can belong to named lists',async()
   assert.deepEqual(saved[0].lists,['Prospects']);
   const lists=JSON.parse(await brandit.getContactLists());
   assert.deepEqual(lists,[{name:'Prospects',count:1}]);
+  assert.deepEqual(saved[0].queries,['agency']);
+  assert.deepEqual(saved[0].sourcePlatforms,['websites']);
+  await brandit.renameContactList(JSON.stringify({oldName:'Prospects',newName:'Priority'}));
+  assert.deepEqual(JSON.parse(await brandit.getContactLists()),[{name:'Priority',count:1}]);
+  await brandit.deleteContactList('Priority');
+  assert.deepEqual(JSON.parse(await brandit.getContactLists()),[]);
 });
