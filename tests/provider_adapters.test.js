@@ -13,7 +13,7 @@ function response(data, ok = true) {
 function setup(fetchImpl) {
   let listener;
   const settings = {
-    googleApiKey:'google-key', googleCx:'search-engine',
+    serpApiKey:'serpapi-key', googleApiKey:'google-key', googleCx:'search-engine',
     youtubeApiKey:'youtube-key', redditAccessToken:'reddit-token',
     instagramAccessToken:'instagram-token', instagramUserId:'ig-user-123',
   };
@@ -36,7 +36,7 @@ test('Google Custom Search adapter returns result URLs and pagination cursor',as
   });
   const result=await handler({type:'BRANDIT_DISCOVER',query:'agencies',providers:['google'],providerState:{}});
   assert.equal(result.results.google.items[0].url,'https://example.com');
-  assert.equal(result.results.google.nextCursor,11);
+  assert.equal(result.results.google.nextCursor,10);
   assert.equal(result.results.google.done,false);
 });
 
