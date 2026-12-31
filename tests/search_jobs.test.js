@@ -9,11 +9,12 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'web', 'bridge.js'), '
 function setup(failFirst = false) {
   const state = {};
   const permissions = [];
+  const grantedOrigins = new Set();
   const messages = [];
   let messageCount = 0;
   const chrome = {
     storage: {local: {async get(key) { return {[key]: state[key]}; }, async set(values) { Object.assign(state, values); }}},
-    permissions: {async request(value) { permissions.push(value); return true; }},
+    permissions: {async request(value) { permissions.push(value); for (const origin of value.origins || []) grantedOrigins.add(origin); return true; }, async contains(value) { return (value.origins || []).every(origin => grantedOrigins.has(origin)); }},
     runtime: {async sendMessage(message) {
       messages.push(message);
       messageCount++;
@@ -85,8 +86,12 @@ test('API provider discovery creates scan URLs and saves a completed provider ch
   const result=JSON.parse(await brandit.runSearchJob(job.id));
   assert.equal(result.urls[0],'https://example.com/contact');
   assert.equal(result.discoveryComplete,true);
-  assert.equal(result.status,'completed');
-  assert.equal(result.records.length,1);
+  assert.equal(result.status,'permission_required');
+  const grant=JSON.parse(await brandit.grantSearchPermissions(job.id));
+  assert.equal(grant.ok,true);
+  const scanned=JSON.parse(await brandit.runSearchJob(job.id));
+  assert.equal(scanned.status,'completed');
+  assert.equal(scanned.records.length,1);
   assert.ok(messages.some(item=>item.type==='BRANDIT_DISCOVER'));
   assert.equal(state.branditSearchJobs[0].providerState.google.done,true);
 });
