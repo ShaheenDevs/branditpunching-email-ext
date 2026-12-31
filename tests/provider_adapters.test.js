@@ -28,11 +28,12 @@ function setup(fetchImpl) {
   });
 }
 
-test('Google Custom Search adapter returns result URLs and pagination cursor',async()=>{
+test('Google SerpAPI adapter returns organic result URLs and pagination cursor',async()=>{
   const handler=setup(async url=>{
-    assert.match(String(url),/customsearch\/v1/);
-    assert.match(String(url),/key=google-key/);
-    return response({items:[{link:'https://example.com',title:'Example',snippet:'hello sales@example.com'}],queries:{nextPage:[{startIndex:11}]}});
+    assert.match(String(url),/serpapi\.com\/search\.json/);
+    assert.match(String(url),/engine=google/);
+    assert.match(String(url),/api_key=serpapi-key/);
+    return response({organic_results:[{link:'https://example.com',title:'Example',snippet:'hello sales@example.com'}],serpapi_pagination:{next:'https://serpapi.com/search.json?start=10'}});
   });
   const result=await handler({type:'BRANDIT_DISCOVER',query:'agencies',providers:['google'],providerState:{}});
   assert.equal(result.results.google.items[0].url,'https://example.com');
