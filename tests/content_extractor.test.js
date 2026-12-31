@@ -33,9 +33,9 @@ test('extracts addresses from visible page text and normalizes case', () => {
 });
 
 test('extracts multiple recipients from mailto links', () => {
-  const result = runExtractor({mailto: ['mailto:Sales%40Example.com,hello@example.org?subject=Hello']});
+  const result = runExtractor({mailto: ['mailto:Sales%40Example.com%2Chello@example.org;support@example.net?subject=Hello']});
   assert.deepEqual(JSON.parse(JSON.stringify(result.emails.map((item) => item.email))), [
-    'hello@example.org', 'sales@example.com',
+    'hello@example.org', 'sales@example.com', 'support@example.net',
   ]);
 });
 
