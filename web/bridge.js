@@ -104,7 +104,10 @@
         return url.href;
       }))];
       if (urls.length > 20) throw new Error('A search job can contain up to 20 URLs.');
-      const origins = [...new Set(urls.map(value => { const u = new URL(value); return u.origin + '/*'; }))];
+      const domain = String(config.filters?.domain || '').trim().toLowerCase();
+      const filteredUrls = domain ? urls.filter(value => new URL(value).hostname.toLowerCase() === domain || new URL(value).hostname.toLowerCase().endsWith('.' + domain)) : urls;
+      if (!filteredUrls.length) throw new Error('No URLs matched the domain filter.');
+      const origins = [...new Set(filteredUrls.map(value => { const u = new URL(value); return u.origin + '/*'; }))];
       const granted = await chrome.permissions.request({origins});
       if (!granted) throw new Error('Site access was not granted. The search job was not started.');
       const key = 'branditSearchJobs';
@@ -116,7 +119,7 @@
         platforms: Array.isArray(config.platforms) ? config.platforms : ['websites'],
         filters: config.filters || {},
         listName: String(config.listName || 'New leads').trim() || 'New leads',
-        urls, nextIndex: 0, status: 'ready', records: [], errors: [],
+        urls: filteredUrls, nextIndex: 0, status: 'ready', records: [], errors: [],
         createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
       };
       jobs.unshift(job);
@@ -151,7 +154,7 @@
             const old = job.records.find(item => item.email === email);
             const entry = {
               email,
-              sources: [...new Set([...(old?.sources || []), ...(found.sources || []), 'Search: ' + (job.platforms || []).join(', '))],
+              sources: [...new Set([...(old?.sources || []), ...(found.sources || []), 'Search: ' + (job.platforms || []).join(', ')])],
               pageUrls: [...new Set([...(old?.pageUrls || []), page.url || url])],
               pageTitles: [...new Set([...(old?.pageTitles || []), page.title || ''])].filter(Boolean),
               scannedAt: page.scannedAt || new Date().toISOString(),
