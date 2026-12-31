@@ -144,8 +144,8 @@ Bulk scanning does not send cookies or reuse the user's authenticated browser se
 | M4 — Export | UTF-8 BOM CSV export from current, bulk or saved results | Implemented |
 | M5 — Bulk scanner | Explicit URL list, per-site permission, bounded fetches, results and per-URL errors | Implemented |
 | M6 — QA and release | Regression tests, manual browser verification and production build | Tests added; Flutter build and Chrome runtime QA still required |
-| **M7 — Search & platform discovery** | Search page, platform selectors, filters, source adapters and discovery jobs | **Planned** |
-| **M8 — Resumable engine, deduplication & groups** | Search history, checkpoints, pause/resume, global uniqueness, source merging and list management | **Planned** |
+| **M7 — Search & platform discovery** | Search page, platform selectors, filters, source adapters and discovery jobs | **Initial implementation committed; approved provider API integrations still require configuration** |
+| **M8 — Resumable engine, deduplication & groups** | Search history, checkpoints, pause/resume, global uniqueness, source merging and list management | **Local checkpoints, global email deduplication and named lists implemented; manual QA pending** |
 
 ## Branch and validation policy
 
@@ -172,6 +172,16 @@ The assistant's editing environment did not have the Flutter/Dart SDK or a Chrom
 - Added user-entered bulk scanning with explicit per-origin permission requests, no cookies, a 2 MB response limit, 12-second timeout and per-URL error reporting.
 - Added regression tests for bulk extraction, private-network rejection, non-HTML responses and saved collection persistence.
 - Disabled automatic push and pull-request CI triggers; workflow remains manually triggerable.
+
+### 2026-12-31 — M7/M8 initial implementation
+
+- Added a dedicated Search workspace with query context, provider selection, URL input, optional domain-filter field and destination list name.
+- Implemented a public-website URL adapter using the existing bounded, cookie-free scanner and explicit host permission requests.
+- Added honest provider availability states: Google, YouTube and Reddit require approved API configuration; Instagram remains unavailable until an approved integration exists.
+- Added locally persisted search jobs, per-URL progress checkpoints, resumable processing, job history and result saving.
+- Added global normalized-email deduplication, source/page attribution merging and named contact-list membership with rename/remove controls.
+- Added Node.js regression tests for job checkpointing, resume behavior, global deduplication and list membership.
+- Search query is stored as job context; it is not currently submitted to Google or another search engine. The user supplies the public URLs to scan.
 
 ### 2026-12-31 — M7/M8 planning
 
