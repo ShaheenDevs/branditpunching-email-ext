@@ -95,3 +95,11 @@ test('API provider discovery creates scan URLs and saves a completed provider ch
   assert.ok(messages.some(item=>item.type==='BRANDIT_DISCOVER'));
   assert.equal(state.branditSearchJobs[0].providerState.google.done,true);
 });
+
+test('rejects private and reserved network targets before requesting site permission',async()=>{
+  const {brandit,permissions}=setup();
+  for (const url of ['http://127.0.0.1/admin','http://10.0.0.1/','http://100.64.0.1/','http://[::1]/']) {
+    await assert.rejects(()=>brandit.prepareSearch(JSON.stringify({query:'test',urls:[url],platforms:['websites']})));
+  }
+  assert.equal(permissions.length,0);
+});
