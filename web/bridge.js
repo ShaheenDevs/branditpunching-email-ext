@@ -82,7 +82,7 @@
       const columns = ['email', 'sources', 'pageTitle', 'pageUrl', 'pageTitles', 'pageUrls', 'queries', 'sourcePlatforms', 'lists', 'scannedAt', 'savedAt'];
       const quote = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
       const lines = [columns.join(','), ...rows.map(row => columns.map(key =>
-        quote(['sources', 'pageTitles', 'pageUrls'].includes(key) ? (row[key] || []).join('; ') : row[key])
+        quote(['sources', 'pageTitles', 'pageUrls', 'queries', 'sourcePlatforms', 'lists'].includes(key) ? (row[key] || []).join('; ') : row[key])
       ).join(','))];
       const blob = new Blob(['\uFEFF' + lines.join('\r\n')], {type: 'text/csv;charset=utf-8'});
       const url = URL.createObjectURL(blob);
@@ -122,7 +122,7 @@
       if (urls.length > 20) throw new Error('A search job can contain up to 20 manual URLs.');
       const domain = String(config.filters?.domain || '').trim().toLowerCase();
       const filteredUrls = domain ? urls.filter(value => new URL(value).hostname.toLowerCase() === domain || new URL(value).hostname.toLowerCase().endsWith('.' + domain)) : urls;
-      if (urls.length && !filteredUrls.length) throw new Error('No URLs matched the domain filter.');
+      if (urls.length && !filteredUrls.length && !platforms.some(value => value !== 'websites')) throw new Error('No URLs matched the domain filter.');
       const origins = [...new Set([
         ...filteredUrls.map(value => { const u = new URL(value); return u.origin + '/*'; }),
         ...(platforms.includes('google') || platforms.includes('youtube') ? ['https://www.googleapis.com/*'] : []),
