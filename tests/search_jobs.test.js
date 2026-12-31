@@ -17,6 +17,7 @@ function setup(failFirst = false) {
     runtime: {async sendMessage(message) {
       messages.push(message);
       messageCount++;
+      if (message.type === 'BRANDIT_DISCOVER') return {ok:true,results:{google:{items:[{url:'https://example.com/contact',title:'Example contact',source:'Google'}],nextCursor:null,done:true}},errors:{}};
       if (failFirst && messageCount === 1) return {ok:true,records:[],errors:[{url:message.urls[0],error:'Temporary failure'}]};
       return {ok:true,records:[{url:message.urls[0],title:'Contact',scannedAt:'2026-01-01T00:00:00.000Z',emails:[{email:'Sales@Example.com',sources:['Visible page text']}]}],errors:[]};
     }},
@@ -70,4 +71,20 @@ test('failed search pages can be retried without resetting the completed checkpo
   assert.equal(retried.errors.length,0);
   assert.equal(retried.records.length,1);
   assert.equal(retried.nextIndex,1);
+});
+
+test('API provider discovery creates scan URLs and saves a completed provider checkpoint',async()=>{
+  const {brandit,state,messages}=setup();
+  await brandit.saveProviderSettings(JSON.stringify({googleApiKey:'test-key',googleCx:'test-cx'}));
+  const settings=JSON.parse(await brandit.getProviderSettings());
+  assert.equal(settings.googleApiKey,'test-key');
+  const job=JSON.parse(await brandit.prepareSearch(JSON.stringify({query:'marketing agency',urls:[],platforms:['google'],listName:'Google leads'})));
+  assert.equal(job.discoveryComplete,false);
+  const result=JSON.parse(await brandit.runSearchJob(job.id));
+  assert.equal(result.urls[0],'https://example.com/contact');
+  assert.equal(result.discoveryComplete,true);
+  assert.equal(result.status,'completed');
+  assert.equal(result.records.length,1);
+  assert.ok(messages.some(item=>item.type==='BRANDIT_DISCOVER'));
+  assert.equal(state.branditSearchJobs[0].providerState.google.done,true);
 });
