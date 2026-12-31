@@ -37,7 +37,7 @@ async function discoverProvider(provider, query, cursor, settings) {
   if (provider === 'instagram') {
     if (!settings.instagramAccessToken || !settings.instagramUserId) throw new Error('Configure an Instagram Graph API access token and connected Instagram Business/Creator account ID.');
     if (!/^[#]?\w+$/.test(query.trim())) throw new Error('Instagram hashtag discovery requires a single hashtag, for example #marketing.');
-    const base='https://graph.facebook.com/v22.0/';
+    const base='https://graph.facebook.com/v27.0/';
     let url;
     if (cursor) {
       const pageUrl=new URL(cursor);
