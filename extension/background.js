@@ -7,11 +7,19 @@ async function discoverProvider(provider, query, cursor, settings) {
     return data;
   };
   if (provider === 'google') {
-    if (!settings.googleApiKey || !settings.googleCx) throw new Error('Configure a Google Programmable Search API key and Search Engine ID.');
-    const start = Number(cursor || 1);
-    const url = 'https://www.googleapis.com/customsearch/v1?key=' + encode(settings.googleApiKey) + '&cx=' + encode(settings.googleCx) + '&q=' + encode(query) + '&start=' + start + '&num=10';
-    const data = await check(await fetch(url));
-    return {items:(data.items || []).map(x=>({url:x.link,title:x.title,text:x.snippet || '',source:'Google'})),nextCursor:data.queries?.nextPage?.[0]?.startIndex || null,done:!data.queries?.nextPage};
+    if (settings.serpApiKey) {
+      const params=new URLSearchParams({engine:'google',q:query,api_key:settings.serpApiKey,start:String(cursor || 0)});
+      const data=await check(await fetch('https://serpapi.com/search.json?'+params));
+      const hasNext=!!data.serpapi_pagination?.next;
+      return {items:(data.organic_results || []).map(x=>({url:x.link,title:x.title,text:x.snippet || '',source:'Google'})).filter(x=>x.url),nextCursor:hasNext?Number(cursor || 0)+10:null,done:!hasNext};
+    }
+    if (settings.googleApiKey && settings.googleCx) {
+      const start = Number(cursor || 1);
+      const url = 'https://www.googleapis.com/customsearch/v1?key=' + encode(settings.googleApiKey) + '&cx=' + encode(settings.googleCx) + '&q=' + encode(query) + '&start=' + start + '&num=10';
+      const data = await check(await fetch(url));
+      return {items:(data.items || []).map(x=>({url:x.link,title:x.title,text:x.snippet || '',source:'Google'})),nextCursor:data.queries?.nextPage?.[0]?.startIndex || null,done:!data.queries?.nextPage};
+    }
+    throw new Error('Configure a SerpAPI key for Google search. The legacy Google Custom Search JSON API is closed to new customers and is being discontinued on 1 January 2027.');
   }
   if (provider === 'youtube') {
     if (!settings.youtubeApiKey) throw new Error('Configure a YouTube Data API key.');
