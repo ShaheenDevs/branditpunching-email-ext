@@ -182,7 +182,7 @@ The assistant's editing environment did not have the Flutter/Dart SDK or a Chrom
 - Added a dedicated Search workspace with query context, provider selection, URL input, optional domain filter and destination list name.
 - Implemented a public-website URL adapter using the existing bounded, cookie-free scanner and explicit host permission requests.
 - Added honest provider availability states: Google, YouTube and Reddit require approved API configuration; Instagram remains unavailable until an approved integration exists.
-- Added locally persisted search jobs, per-URL progress checkpoints, resumable processing, job history and result saving.
+- Added locally persisted search jobs, per-URL progress checkpoints, resumable processing, safe pause controls, failed-page retry, job history and result saving.
 - Added global normalized-email deduplication, source/page/query/platform attribution merging and named contact-list membership with rename/remove controls.
 - Added Node.js regression tests for job checkpointing, resume behavior, global deduplication and list membership.
 - Search query is stored as job context; it is not currently submitted to Google or another search engine. The user supplies the public URLs to scan.
