@@ -33,6 +33,7 @@ test('saved contacts merge duplicates and preserve source metadata', async () =>
   assert.equal(saved.length, 1);
   assert.equal(saved[0].email, 'sales@example.com');
   assert.deepEqual(JSON.parse(JSON.stringify(saved[0].sources)), ['Visible page text', 'Mailto link']);
+  assert.deepEqual(JSON.parse(JSON.stringify(saved[0].pageUrls)), ['https://example.com', 'https://example.com/contact']);
   assert.ok(saved[0].savedAt);
 });
 
