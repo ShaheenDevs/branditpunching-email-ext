@@ -18,6 +18,10 @@ external JSPromise<JSString> getProviderSettings();
 external JSPromise<JSString> saveProviderSettings(JSString raw);
 @JS('brandit.getContactLists')
 external JSPromise<JSString> getContactLists();
+@JS('brandit.getContactsForList')
+external JSPromise<JSString> getContactsForList(JSString name);
+@JS('brandit.exportCsv')
+external JSPromise<JSString> exportCsv(JSString raw);
 @JS('brandit.renameContactList')
 external JSPromise<JSString> renameContactList(JSString raw);
 @JS('brandit.deleteContactList')
@@ -167,6 +171,16 @@ class _SearchScreenState extends State<SearchScreen> {
     catch(e){if(mounted)_notify('Rename failed: $e',true);}
   }
 
+  Future<void> _exportList(Map<String,dynamic> list) async {
+    try {
+      final raw=(await getContactsForList((list['name'] as String).toJS).toDart).toDart;
+      final contacts=jsonDecode(raw) as List<dynamic>;
+      if(contacts.isEmpty){if(mounted)_notify('This list has no contacts.',true);return;}
+      await exportCsv(jsonEncode(contacts).toJS).toDart;
+      if(mounted)_notify('Exported ${contacts.length} contacts from ${list['name']}.');
+    } catch(e){if(mounted)_notify('List export failed: $e',true);}
+  }
+
   Future<void> _deleteList(Map<String,dynamic> list) async {
     try { await deleteContactList((list['name'] as String).toJS).toDart; await _refresh(); }
     catch(e){if(mounted)_notify('Could not remove list: $e',true);}
@@ -224,6 +238,7 @@ class _SearchScreenState extends State<SearchScreen> {
         Text(job['query']?.toString()??'Untitled search',style:const TextStyle(fontSize:12,fontWeight:FontWeight.w700)),
         const SizedBox(height:4),
         Text('${job['status']} • ${job['nextIndex']}/${(job['urls'] as List? ?? []).length} pages • ${(job['records'] as List? ?? []).length} unique emails',style:const TextStyle(fontSize:9,color:Colors.white54)),
+        if((job['providerState'] as Map? ?? {}).isNotEmpty) Text('Providers: ${(job['providerState'] as Map).entries.map((e)=>'${e.key}: ${(e.value as Map)['done']==true?'done':'in progress'}').join(' • ')}',style:const TextStyle(fontSize:9,color:Colors.white54)),
         if((job['providerErrors'] as Map? ?? {}).isNotEmpty) Text('Provider errors: ${(job['providerErrors'] as Map).entries.map((e)=>'${e.key}: ${e.value}').join(' • ')}',style:const TextStyle(fontSize:9,color:Colors.orangeAccent)),
         const SizedBox(height:8),
         Row(children:[
@@ -239,7 +254,7 @@ class _SearchScreenState extends State<SearchScreen> {
       const SizedBox(height:12),
       const Text('CONTACT LISTS',style:TextStyle(fontSize:10,fontWeight:FontWeight.w800,letterSpacing:1,color:Colors.white54)),
       if(_lists.isEmpty) const Padding(padding:EdgeInsets.only(top:8),child:Text('Lists appear after you save a search job.',style:TextStyle(color:Colors.white38,fontSize:10))),
-      ..._lists.map((list)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,title:Text(list['name'].toString(),style:const TextStyle(fontSize:11)),subtitle:Text('${list['count']} contacts',style:const TextStyle(fontSize:9,color:Colors.white54)),trailing:PopupMenuButton<String>(onSelected:(v)=>v=='rename'?_manageList(list):_deleteList(list),itemBuilder:(_)=>const [PopupMenuItem(value:'rename',child:Text('Rename')),PopupMenuItem(value:'delete',child:Text('Remove list membership'))]))),
+      ..._lists.map((list)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,title:Text(list['name'].toString(),style:const TextStyle(fontSize:11)),subtitle:Text('${list['count']} contacts',style:const TextStyle(fontSize:9,color:Colors.white54)),trailing:PopupMenuButton<String>(onSelected:(v){if(v=='rename'){_manageList(list);}else if(v=='export'){_exportList(list);}else{_deleteList(list);}},itemBuilder:(_)=>const [PopupMenuItem(value:'export',child:Text('Export CSV')),PopupMenuItem(value:'rename',child:Text('Rename')),PopupMenuItem(value:'delete',child:Text('Remove list membership'))]))),
     ])),
   ]);
 }
