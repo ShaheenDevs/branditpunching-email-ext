@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:js_interop';
 
 import 'package:flutter/material.dart';
+import 'search_screen.dart';
 
 @JS('brandit.extractCurrentPage')
 external JSPromise<JSString> extractCurrentPage();
@@ -277,7 +278,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final active = _tab == 0 ? _current : _tab == 1 ? _bulkResults : _saved;
+    final active = _tab == 1 ? _current : _tab == 2 ? _bulkResults : _saved;
     final filtered = _visible(active);
     return Scaffold(
       body: SafeArea(
@@ -288,6 +289,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
               child: IndexedStack(
                 index: _tab,
                 children: [
+                  SearchScreen(),
                   _currentPageView(filtered),
                   _bulkView(filtered),
                   _savedView(filtered),
@@ -308,6 +310,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
           _savedSearchController.clear();
         }),
         destinations: const [
+          NavigationDestination(icon: Icon(Icons.search), selectedIcon: Icon(Icons.manage_search), label: 'Search'),
           NavigationDestination(icon: Icon(Icons.travel_explore_outlined), selectedIcon: Icon(Icons.travel_explore), label: 'Current'),
           NavigationDestination(icon: Icon(Icons.dynamic_feed_outlined), selectedIcon: Icon(Icons.dynamic_feed), label: 'Bulk scan'),
           NavigationDestination(icon: Icon(Icons.bookmark_border), selectedIcon: Icon(Icons.bookmark), label: 'Saved'),
