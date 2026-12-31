@@ -113,7 +113,7 @@
     },
     async saveProviderSettings(raw) {
       const incoming = parse(raw) || {};
-      const allowed = ['googleApiKey','googleCx','youtubeApiKey','redditAccessToken','instagramAccessToken','instagramUserId'];
+      const allowed = ['serpApiKey','googleApiKey','googleCx','youtubeApiKey','redditAccessToken','instagramAccessToken','instagramUserId'];
       const clean = {};
       for (const key of allowed) clean[key] = String(incoming[key] || '').trim();
       await chrome.storage.local.set({branditProviderSettings: clean});
@@ -136,7 +136,8 @@
       if (urls.length && !filteredUrls.length && !platforms.some(value => value !== 'websites')) throw new Error('No URLs matched the domain filter.');
       const origins = [...new Set([
         ...filteredUrls.map(value => { const u = new URL(value); return u.origin + '/*'; }),
-        ...(platforms.includes('google') || platforms.includes('youtube') ? ['https://www.googleapis.com/*'] : []),
+        ...(platforms.includes('google') ? ['https://serpapi.com/*','https://www.googleapis.com/*'] : []),
+        ...(platforms.includes('youtube') ? ['https://www.googleapis.com/*'] : []),
         ...(platforms.includes('reddit') ? ['https://oauth.reddit.com/*'] : []),
         ...(platforms.includes('instagram') ? ['https://graph.facebook.com/*'] : []),
       ])];
