@@ -10,6 +10,8 @@ external JSPromise<JSString> getSearchJobs();
 external JSPromise<JSString> runSearchJob(JSString id);
 @JS('brandit.saveSearchJob')
 external JSPromise<JSString> saveSearchJob(JSString id);
+@JS('brandit.grantSearchPermissions')
+external JSPromise<JSString> grantSearchPermissions(JSString id);
 @JS('brandit.retrySearchJob')
 external JSPromise<JSString> retrySearchJob(JSString id);
 @JS('brandit.getProviderSettings')
@@ -130,15 +132,25 @@ class _SearchScreenState extends State<SearchScreen> {
         await _refresh();
         if (_pauseRequested) { _message = 'Paused safely at page ${updated['nextIndex']}. Your checkpoint is saved.'; break; }
         final noUrlsLeft = (updated['nextIndex'] as int? ?? 0) >= (updated['urls'] as List? ?? []).length;
-        if (updated['status'] == 'completed' || (noUrlsLeft && (updated['providerErrors'] as Map? ?? {}).isNotEmpty)) break;
+        if (updated['status'] == 'completed' || updated['status'] == 'permission_required' || (noUrlsLeft && (updated['providerErrors'] as Map? ?? {}).isNotEmpty)) break;
         if (!mounted) return;
         setState(()=>_message = 'Processed ${updated['nextIndex']} / ${(updated['urls'] as List).length} pages. Checkpoint saved; continuing…');
       }
       final wasPaused = _pauseRequested;
       _pauseRequested = false;
-      if (mounted) _notify(wasPaused ? 'Search paused safely at the saved checkpoint.' : ((latest['providerErrors'] as Map? ?? {}).isNotEmpty ? 'Some providers need attention. Review errors and resume to retry.' : 'Search job finished. Results: ${(latest['records'] as List? ?? []).length} unique emails.'));
+      if (mounted) _notify(wasPaused ? 'Search paused safely at the saved checkpoint.' : (latest['status']=='permission_required' ? 'Grant access to the discovered websites, then resume the job.' : ((latest['providerErrors'] as Map? ?? {}).isNotEmpty ? 'Some providers need attention. Review errors and resume to retry.' : 'Search job finished. Results: ${(latest['records'] as List? ?? []).length} unique emails.')));
     } catch(e) { if (mounted) _notify('Search paused safely: $e', true); }
     finally { if (mounted) { setState(()=>_busy=false); await _refresh(); } }
+  }
+
+  Future<void> _grantPermissions(Map<String,dynamic> job) async {
+    setState(()=>_busy=true);
+    try {
+      await grantSearchPermissions((job['id'] as String).toJS).toDart;
+      await _refresh();
+      if(mounted) await _run(job);
+    } catch(e) { if(mounted) _notify('Site access was not granted: $e',true); }
+    finally { if(mounted) setState(()=>_busy=false); }
   }
 
   Future<void> _retry(Map<String,dynamic> job) async {
@@ -248,7 +260,8 @@ class _SearchScreenState extends State<SearchScreen> {
         if((job['providerErrors'] as Map? ?? {}).isNotEmpty) Text('Provider errors: ${(job['providerErrors'] as Map).entries.map((e)=>'${e.key}: ${e.value}').join(' • ')}',style:const TextStyle(fontSize:9,color:Colors.orangeAccent)),
         const SizedBox(height:8),
         Row(children:[
-          Expanded(child:OutlinedButton(onPressed:_busy || job['status']=='completed'?null:()=>_run(job),child:Text(job['nextIndex']==0?'Run job':'Resume'))),
+          if(job['status']=='permission_required') Expanded(child:OutlinedButton(onPressed:_busy?null:()=>_grantPermissions(job),child:const Text('Grant site access'))),
+          if(job['status']!='permission_required') Expanded(child:OutlinedButton(onPressed:_busy || job['status']=='completed'?null:()=>_run(job),child:Text(job['nextIndex']==0?'Run job':'Resume'))),
           const SizedBox(width:5),
           if(_busy) Expanded(child:OutlinedButton(onPressed:_pause,child:const Text('Pause'))),
           if((job['errors'] as List? ?? []).isNotEmpty) Expanded(child:OutlinedButton(onPressed:_busy?null:()=>_retry(job),child:const Text('Retry'))),
