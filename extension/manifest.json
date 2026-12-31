@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Brandit Punching",
-  "version": "1.2.0",
-  "description": "Extract, organize and export publicly visible email addresses from webpages.",
+  "version": "1.3.0",
+  "description": "Discover public business pages, extract publicly visible email addresses, organize and export contacts.",
   "permissions": [
     "activeTab",
     "scripting",
