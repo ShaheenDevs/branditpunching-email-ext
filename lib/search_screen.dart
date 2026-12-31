@@ -126,7 +126,7 @@ class _SearchScreenState extends State<SearchScreen> {
       }
       final wasPaused = _pauseRequested;
       _pauseRequested = false;
-      if (mounted) _notify(wasPaused ? 'Search paused safely at the saved checkpoint.' : 'Search job finished. Results: ${(latest['records'] as List? ?? []).length} unique emails.');
+      if (mounted) _notify(wasPaused ? 'Search paused safely at the saved checkpoint.' : ((latest['providerErrors'] as Map? ?? {}).isNotEmpty ? 'Some providers need attention. Review errors and resume to retry.' : 'Search job finished. Results: ${(latest['records'] as List? ?? []).length} unique emails.'));
     } catch(e) { if (mounted) _notify('Search paused safely: $e', true); }
     finally { if (mounted) { setState(()=>_busy=false); await _refresh(); } }
   }
@@ -208,7 +208,7 @@ class _SearchScreenState extends State<SearchScreen> {
         ])),
       ])),
       const SizedBox(height:6),
-      TextField(controller:_urls,minLines:3,maxLines:5,decoration:const InputDecoration(labelText:'Public website URLs',hintText:'https://example.com/contact\nhttps://another-site.com/about',alignLabelWithHint:true)),
+      TextField(controller:_urls,minLines:3,maxLines:5,decoration:const InputDecoration(labelText:'Optional public website URLs',hintText:'https://example.com/contact\nhttps://another-site.com/about',alignLabelWithHint:true)),
       const SizedBox(height:8),
       TextField(controller:_domain,decoration:const InputDecoration(labelText:'Optional domain filter',hintText:'example.com (also filters API results)')),
       const SizedBox(height:8),
