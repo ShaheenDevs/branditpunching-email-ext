@@ -94,6 +94,134 @@
       }
       return json({ok: true, count: rows.length});
     },
+
+    async prepareSearch(raw) {
+      const config = parse(raw);
+      if (!config || !Array.isArray(config.urls) || !config.urls.length) throw new Error('Add at least one public website URL.');
+      const urls = [...new Set(config.urls.map(value => {
+        const url = new URL(String(value).trim());
+        if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('Only public HTTP and HTTPS URLs are supported.');
+        return url.href;
+      }))];
+      if (urls.length > 20) throw new Error('A search job can contain up to 20 URLs.');
+      const origins = [...new Set(urls.map(value => { const u = new URL(value); return u.origin + '/*'; }))];
+      const granted = await chrome.permissions.request({origins});
+      if (!granted) throw new Error('Site access was not granted. The search job was not started.');
+      const key = 'branditSearchJobs';
+      const stored = await chrome.storage.local.get(key);
+      const jobs = Array.isArray(stored[key]) ? stored[key] : [];
+      const job = {
+        id: 'job_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8),
+        query: String(config.query || '').trim(),
+        platforms: Array.isArray(config.platforms) ? config.platforms : ['websites'],
+        filters: config.filters || {},
+        listName: String(config.listName || 'New leads').trim() || 'New leads',
+        urls, nextIndex: 0, status: 'ready', records: [], errors: [],
+        createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+      };
+      jobs.unshift(job);
+      await chrome.storage.local.set({[key]: jobs});
+      return json(job);
+    },
+    async getSearchJobs() {
+      const result = await chrome.storage.local.get('branditSearchJobs');
+      return json(Array.isArray(result.branditSearchJobs) ? result.branditSearchJobs : []);
+    },
+    async runSearchJob(jobId) {
+      const key = 'branditSearchJobs';
+      const stored = await chrome.storage.local.get(key);
+      const jobs = Array.isArray(stored[key]) ? stored[key] : [];
+      const job = jobs.find(item => item.id === jobId);
+      if (!job) throw new Error('Search job was not found.');
+      if (job.nextIndex >= job.urls.length) {
+        job.status = 'completed';
+        await chrome.storage.local.set({[key]: jobs});
+        return json(job);
+      }
+      job.status = 'running';
+      const url = job.urls[job.nextIndex];
+      await chrome.storage.local.set({[key]: jobs});
+      try {
+        const response = await chrome.runtime.sendMessage({type: 'BRANDIT_BULK_SCAN', urls: [url]});
+        if (!response?.ok) throw new Error(response?.error || 'Page scan failed.');
+        for (const page of response.records || []) {
+          for (const found of page.emails || []) {
+            const email = String(found.email || '').trim().toLowerCase();
+            if (!email) continue;
+            const old = job.records.find(item => item.email === email);
+            const entry = {
+              email,
+              sources: [...new Set([...(old?.sources || []), ...(found.sources || []), 'Search: ' + (job.platforms || []).join(', '))],
+              pageUrls: [...new Set([...(old?.pageUrls || []), page.url || url])],
+              pageTitles: [...new Set([...(old?.pageTitles || []), page.title || ''])].filter(Boolean),
+              scannedAt: page.scannedAt || new Date().toISOString(),
+            };
+            if (old) Object.assign(old, entry); else job.records.push(entry);
+          }
+        }
+        job.errors.push(...(response.errors || []));
+      } catch (error) {
+        job.errors.push({url, error: error?.message || 'Page scan failed.'});
+      }
+      // Advance only after this URL's results and errors have been added to the persisted job.
+      job.nextIndex += 1;
+      job.status = job.nextIndex >= job.urls.length ? 'completed' : 'paused';
+      job.updatedAt = new Date().toISOString();
+      await chrome.storage.local.set({[key]: jobs});
+      return json(job);
+    },
+    async saveSearchJob(jobId) {
+      const jobsResult = await chrome.storage.local.get('branditSearchJobs');
+      const jobs = Array.isArray(jobsResult.branditSearchJobs) ? jobsResult.branditSearchJobs : [];
+      const job = jobs.find(item => item.id === jobId);
+      if (!job) throw new Error('Search job was not found.');
+      const storageKey = 'branditSavedEmails';
+      const stored = await chrome.storage.local.get(storageKey);
+      const contacts = Array.isArray(stored[storageKey]) ? stored[storageKey] : [];
+      const byEmail = new Map(contacts.map(item => [String(item.email || '').toLowerCase(), item]));
+      for (const item of job.records || []) {
+        const key = String(item.email || '').trim().toLowerCase();
+        if (!key) continue;
+        const old = byEmail.get(key);
+        byEmail.set(key, {
+          ...old, ...item, email: key,
+          sources: [...new Set([...(old?.sources || []), ...(item.sources || [])])],
+          pageUrls: [...new Set([...(old?.pageUrls || (old?.pageUrl ? [old.pageUrl] : [])), ...(item.pageUrls || [])])],
+          pageTitles: [...new Set([...(old?.pageTitles || (old?.pageTitle ? [old.pageTitle] : [])), ...(item.pageTitles || [])])],
+          lists: [...new Set([...(old?.lists || []), job.listName])],
+          savedAt: old?.savedAt || new Date().toISOString(),
+        });
+      }
+      const next = [...byEmail.values()].sort((a, b) => a.email.localeCompare(b.email));
+      await chrome.storage.local.set({[storageKey]: next});
+      return json({ok: true, count: next.length, added: next.length - contacts.length, listName: job.listName});
+    },
+    async getContactLists() {
+      const stored = await chrome.storage.local.get('branditSavedEmails');
+      const contacts = Array.isArray(stored.branditSavedEmails) ? stored.branditSavedEmails : [];
+      const counts = new Map();
+      for (const contact of contacts) for (const name of contact.lists || []) counts.set(name, (counts.get(name) || 0) + 1);
+      return json([...counts.entries()].map(([name, count]) => ({name, count})).sort((a,b) => a.name.localeCompare(b.name)));
+    },
+    async renameContactList(raw) {
+      const data = parse(raw) || {};
+      const oldName = String(data.oldName || '').trim();
+      const newName = String(data.newName || '').trim();
+      if (!oldName || !newName) throw new Error('List names cannot be empty.');
+      const stored = await chrome.storage.local.get('branditSavedEmails');
+      const contacts = Array.isArray(stored.branditSavedEmails) ? stored.branditSavedEmails : [];
+      for (const contact of contacts) contact.lists = [...new Set((contact.lists || []).map(name => name === oldName ? newName : name))];
+      await chrome.storage.local.set({branditSavedEmails: contacts});
+      return json({ok: true});
+    },
+    async deleteContactList(name) {
+      const listName = String(name || '').trim();
+      const stored = await chrome.storage.local.get('branditSavedEmails');
+      const contacts = Array.isArray(stored.branditSavedEmails) ? stored.branditSavedEmails : [];
+      for (const contact of contacts) contact.lists = (contact.lists || []).filter(value => value !== listName);
+      await chrome.storage.local.set({branditSavedEmails: contacts});
+      return json({ok: true});
+    },
     async bulkScan(raw) {
       const urls = parse(raw);
       if (!Array.isArray(urls) || !urls.length) throw new Error('Enter at least one URL.');
