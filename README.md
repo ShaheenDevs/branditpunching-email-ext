@@ -1,6 +1,6 @@
 # Brandit Punching
 
-A Flutter-powered Chrome extension for extracting, reviewing, saving and exporting email addresses from webpages.
+A Flutter-powered Chrome extension for discovering, extracting, organizing and exporting publicly available business contact email addresses.
 
 ## Product capabilities
 
@@ -10,6 +10,50 @@ A Flutter-powered Chrome extension for extracting, reviewing, saving and exporti
 - **CSV export:** downloads an Excel-friendly UTF-8 CSV with a BOM and quoted/escaped fields.
 - **Bulk scanner:** scans up to 20 user-entered public HTTP(S) URLs after requesting per-site host permission. Requests omit cookies, limit each response to 2 MB and time out after 12 seconds. Failed URLs are reported separately.
 
+## Upcoming product direction — Search-based lead discovery
+
+The next version turns Brandit Punching from a page extractor into a search-driven public business-contact discovery tool.
+
+The intended workflow:
+
+1. Enter one search query, for example `digital marketing agencies in USA`.
+2. Select one or more supported platforms and apply filters.
+3. Start discovery. The selected source adapters search their permitted public data and extract publicly displayed business contact emails.
+4. Save results into a named group/list.
+5. Pause, close the popup or restart Chrome, then resume each source job from its last safely saved checkpoint.
+6. Keep one globally unique email record. If the same address appears again, do not create another contact; append the new source, page and search attribution.
+
+### Two-milestone delivery plan
+
+| Milestone | Scope | Acceptance criteria |
+|---|---|---|
+| **M7 — Search & platform discovery** | Add a dedicated Search page; query input; platform selection; filters; source-adapter interface; search job creation; public result discovery and email extraction; per-platform progress and error reporting. Start with source adapters that can be implemented using documented/authorized access. | A user can create a search, choose platforms and filters, start discovery, see per-platform results/progress, and save discovered contacts into a named list. Unsupported or unavailable providers are clearly identified; no provider is falsely reported as searched. |
+| **M8 — Resumable engine, deduplication & groups** | Persist search history and job state; per-platform checkpoints/cursors; processed-result tracking; pause/resume/retry; atomic result-plus-checkpoint persistence; global normalized-email uniqueness; merge source attribution; list management; progress/history UI; regression tests and release documentation. | Restarting the extension resumes from the last committed checkpoint without intentionally reprocessing completed result pages. Duplicate email addresses never create duplicate master contacts. Repeated discoveries enrich source metadata and can associate one contact with multiple lists. Users can review, rename and delete lists and export a list. |
+
+### Platform access and boundaries
+
+"All platforms" is a provider-integration roadmap, not a promise that every website exposes searchable email data. Each adapter must use an official API, an approved data provider, or public pages that the user is permitted to access. Platform terms, API scopes, rate limits, robots/access restrictions and privacy requirements apply.
+
+- **Google/search engines:** use a documented search provider/API or permitted public search results. Provider quotas, pricing and pagination limits must be surfaced.
+- **YouTube:** use authorized public channel/video discovery and only collect contact information intentionally made public.
+- **Instagram:** use approved API capabilities and permitted public/business data. Do not bypass login, private-account boundaries or platform restrictions.
+- **Reddit:** use approved API/data access and applicable Reddit terms. Do not use unauthorized scraping or evade rate limits.
+- **Other websites:** support explicitly permitted public pages and contact pages through a generic adapter.
+
+Provider availability and credentials may be required before an adapter can run. A platform without an approved access path must remain marked unavailable until a compliant integration is configured. The extension must not bypass authentication, CAPTCHAs, paywalls, rate limits or access controls.
+
+### Search, resume and deduplication rules
+
+- A search is identified by a stable search ID and stores its query, selected providers, filters, destination list, creation time and status.
+- Each provider has an independent job record and checkpoint. One provider failing must not reset or block the others.
+- Store provider cursor/page token where available, last completed result/page, and processed canonical result URLs/IDs.
+- Commit extracted contacts and the corresponding checkpoint together. Never advance a checkpoint before its page's extracted results are safely persisted.
+- Resume from the last committed provider checkpoint. If a provider does not expose a stable cursor, use its documented pagination plus processed-result fingerprints and clearly label resume as best-effort.
+- Normalize email addresses consistently (trim whitespace, lowercase domain/address for matching, validate syntax) and enforce a unique master key on the normalized address.
+- On duplicate discovery, retain the existing contact and merge source platform, source URL, page title, query/job attribution and first/last-seen timestamps.
+- A contact may belong to multiple named lists; list membership must not duplicate the master contact.
+- Keep a transparent audit trail for skipped duplicates, provider errors, quota/rate-limit pauses and completed pages.
+
 ## Stack and architecture
 
 - Flutter/Dart powers the popup interface.
@@ -18,9 +62,11 @@ A Flutter-powered Chrome extension for extracting, reviewing, saving and exporti
 - `extension/content.js` extracts the active tab's rendered text and mailto links.
 - `extension/background.js` handles explicit bulk URL scans in the service worker.
 - `chrome.storage.local` stores saved contacts on the user's device.
-- No backend, analytics or telemetry service is configured.
+- No backend, analytics or telemetry service is currently configured.
 
 Flutter Web cannot call Chrome extension APIs directly. The JavaScript bridge and MV3 service worker are therefore required browser-integration layers; product UI and workflows remain Flutter-based.
+
+**Architecture decision for M7/M8:** keep the popup as the UI and use provider adapters behind a job coordinator. Chrome local storage can persist modest local job state, but it is not a reliable shared database for large-scale crawling or cross-device synchronization. Do not silently add a backend or transmit contact data. If provider credentials, larger datasets or durable cross-device jobs require a backend, document the exact service, data flow, retention and cost and obtain approval before enabling it.
 
 ## Project structure
 
@@ -85,6 +131,7 @@ Bulk scanning does not send cookies or reuse the user's authenticated browser se
 - Local saved data stays in Chrome local storage unless the user exports it.
 - No addresses are transmitted to a Brandit Punching backend.
 - Use only for legitimate contact discovery. Follow applicable privacy, anti-spam and website terms.
+- The planned search feature must remain transparent about the source and collection method for each contact. Do not collect private, restricted or non-public personal information.
 
 ## Milestone tracker
 
@@ -97,11 +144,13 @@ Bulk scanning does not send cookies or reuse the user's authenticated browser se
 | M4 — Export | UTF-8 BOM CSV export from current, bulk or saved results | Implemented |
 | M5 — Bulk scanner | Explicit URL list, per-site permission, bounded fetches, results and per-URL errors | Implemented |
 | M6 — QA and release | Regression tests, manual browser verification and production build | Tests added; Flutter build and Chrome runtime QA still required |
+| **M7 — Search & platform discovery** | Search page, platform selectors, filters, source adapters and discovery jobs | **Planned** |
+| **M8 — Resumable engine, deduplication & groups** | Search history, checkpoints, pause/resume, global uniqueness, source merging and list management | **Planned** |
 
 ## Branch and validation policy
 
 - The project uses a single branch: `main`. Work is committed directly to `main`; do not create feature branches.
-GitHub Actions is **manual-only** via `workflow_dispatch`. Pushes and pull requests do not start CI. Do not trigger the workflow unless explicitly requested.
+- GitHub Actions is **manual-only** via `workflow_dispatch`. Pushes and pull requests do not start CI. Do not trigger the workflow unless explicitly requested.
 
 The assistant's editing environment did not have the Flutter/Dart SDK or a Chrome extension runtime, so no Flutter analyzer/build or live Chrome QA is claimed as passed. Run the commands above locally before publishing the extension.
 
@@ -124,9 +173,17 @@ The assistant's editing environment did not have the Flutter/Dart SDK or a Chrom
 - Added regression tests for bulk extraction, private-network rejection, non-HTML responses and saved collection persistence.
 - Disabled automatic push and pull-request CI triggers; workflow remains manually triggerable.
 
+### 2026-12-31 — M7/M8 planning
+
+- Defined the search-first lead discovery workflow and two-milestone delivery plan.
+- Specified platform adapter boundaries and approved/public data access requirements.
+- Defined independent provider checkpoints, safe resume semantics, global email uniqueness, source attribution merging and named contact lists.
+- Recorded the architecture constraint that a backend must not be introduced without explicit approval.
+
 ### Remaining release gate
 
 - Run `node --test tests/*.test.js` locally.
 - Run Flutter dependency resolution, analyzer and production web build.
 - Load the unpacked extension in Chrome and validate current-page extraction, permission prompts, copy, persistence, CSV download and bulk-scan failures.
 - Confirm popup layout at the actual Chrome extension popup dimensions before publishing.
+- For M7/M8, obtain and configure approved provider access/credentials where required, then complete provider-specific tests and verify checkpoint recovery after forced worker/browser restarts.
