@@ -20,6 +20,7 @@ function extractEmails(html) {
   const text = decodeEntities(html
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<(script|style|template|noscript|svg|head)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
+    .replace(/<([a-z][\w:-]*)\b[^>]*(?:\shidden\b|aria-hidden\s*=\s*["']true["']|style\s*=\s*["'][^"']*(?:display\s*:\s*none|visibility\s*:\s*hidden))[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
     .replace(/<[^>]+>/g, ' '));
   for (const match of text.matchAll(EMAIL_RE)) add(match[0], 'Visible page text');
   for (const match of html.matchAll(/href\s*=\s*["']mailto:([^"'?#]+)[^"']*["']/gi)) {
