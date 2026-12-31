@@ -156,7 +156,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
 
   Future<void> _exportRecords(List<EmailRecord> records) async {
     if (records.isEmpty) {
-      _notify('Your saved collection is empty.', isError: true);
+      _notify('There are no contacts to export.', isError: true);
       return;
     }
     try {
